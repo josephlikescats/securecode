@@ -1,5 +1,4 @@
 import requests
-import json
 
 # Test the test generation endpoint
 url = "http://localhost:8000/api/v1/tests/generate"

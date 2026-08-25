@@ -5,14 +5,13 @@ Generates unit tests for detected vulnerabilities.
 
 import logging
 import json
-from typing import Any, Optional
+from typing import Optional
 from dataclasses import dataclass, field
 from datetime import datetime
 
 from src.models.vulnerability_detector import (
     VulnerabilityFinding, 
-    VulnerabilityCategory,
-    VulnerabilitySeverity
+    VulnerabilityCategory
 )
 
 logger = logging.getLogger(__name__)

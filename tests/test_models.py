@@ -5,8 +5,7 @@ from src.models.vulnerability_detector import (
     VulnerabilityDetector,
     VulnerabilityFinding,
     VulnerabilityCategory,
-    VulnerabilitySeverity,
-    ScanResult
+    VulnerabilitySeverity
 )
 from src.models.test_generator import SecurityTestGenerator, GeneratedTest
 from src.models.remediation_suggester import RemediationSuggester, RemediationSuggestion

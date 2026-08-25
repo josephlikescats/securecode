@@ -4,14 +4,13 @@ Suggests code fixes for detected vulnerabilities.
 """
 
 import logging
-from typing import Any, Optional
+from typing import Optional
 from dataclasses import dataclass, field
 from datetime import datetime
 
 from src.models.vulnerability_detector import (
     VulnerabilityFinding, 
-    VulnerabilityCategory,
-    VulnerabilitySeverity
+    VulnerabilityCategory
 )
 
 logger = logging.getLogger(__name__)

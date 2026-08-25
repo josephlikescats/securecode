@@ -62,6 +62,17 @@ interface GeneratedTest {
   test_code: string
 }
 
+interface AttackFingerprint {
+  fingerprint_id: string
+  vulnerability_id: string
+  attack_type: string
+  malicious_inputs: string[]
+  benign_inputs: string[]
+  expected_safe_behavior: string
+  verification_steps: string[]
+  confidence: number
+}
+
 interface GitHubScanResult {
   owner: string
   repo: string
@@ -115,6 +126,7 @@ export default function ScanPage() {
   const [results, setResults] = useState<Finding[]>([])
   const [suggestions, setSuggestions] = useState<RemediationSuggestion[]>([])
   const [generatedTests, setGeneratedTests] = useState<GeneratedTest[]>([])
+  const [attackFingerprints, setAttackFingerprints] = useState<AttackFingerprint[]>([])
   const [error, setError] = useState('')
   const [scanTime, setScanTime] = useState(0)
   const [linesScanned, setLinesScanned] = useState(0)
@@ -151,6 +163,7 @@ export default function ScanPage() {
     setResults([])
     setSuggestions([])
     setGeneratedTests([])
+    setAttackFingerprints([])
     startProgress()
 
     try {
@@ -165,14 +178,23 @@ export default function ScanPage() {
       setLinesScanned(response.data.lines_scanned)
 
       if (findings.length > 0) {
-        const [fixResponse, testResponse] = await Promise.all([
+        const [fixResponse, testResponse, fingerprintResponse] = await Promise.all([
           axios.post('/api/v1/fix/suggest', { findings }),
-          axios.post('/api/v1/tests/generate', { findings, language })
+          axios.post('/api/v1/tests/generate', { findings, language }),
+          axios.post('/api/v1/attack-fingerprints', { findings })
         ])
 
         setSuggestions(fixResponse.data.suggestions || [])
         setGeneratedTests(testResponse.data.tests || [])
+        setAttackFingerprints(fingerprintResponse.data.fingerprints || [])
       }
+
+      sessionStorage.setItem('securecode.latestScan', JSON.stringify({
+        findings,
+        scanTime: response.data.scan_time_ms,
+        linesScanned: response.data.lines_scanned,
+        scannedAt: new Date().toISOString()
+      }))
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Scan failed. Please try again.')
     } finally {
@@ -201,6 +223,10 @@ export default function ScanPage() {
 
   const getGeneratedTest = (findingId: string) => {
     return generatedTests.find(test => test.vulnerability_id === findingId)
+  }
+
+  const getAttackFingerprint = (findingId: string) => {
+    return attackFingerprints.find(fingerprint => fingerprint.vulnerability_id === findingId)
   }
 
   const parseRepoUrl = (url: string): { owner: string; repo: string } | null => {
@@ -647,6 +673,28 @@ export default function ScanPage() {
                     <Typography component="pre" sx={{ m: 0, p: 1.5, borderRadius: 1, bgcolor: 'grey.900', color: 'grey.200', whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.75rem', overflow: 'auto', maxHeight: 260 }}>
                       {getGeneratedTest(finding.id)?.test_code}
                     </Typography>
+                  </Paper>
+                )}
+
+                {getAttackFingerprint(finding.id) && (
+                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#fff7ed', border: '1px solid', borderColor: 'warning.light' }}>
+                    <Box display="flex" justifyContent="space-between" gap={2} flexWrap="wrap" sx={{ mb: 1 }}>
+                      <Typography variant="subtitle2" color="warning.dark">
+                        Attack fingerprint: {getAttackFingerprint(finding.id)?.attack_type.replace(/_/g, ' ')}
+                      </Typography>
+                      <Chip label={`${Math.round((getAttackFingerprint(finding.id)?.confidence || 0) * 100)}% confidence`} size="small" color="warning" />
+                    </Box>
+                    <Typography variant="body2" color="text.primary" sx={{ mb: 1 }}>
+                      {getAttackFingerprint(finding.id)?.expected_safe_behavior}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">Malicious verification inputs</Typography>
+                    <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 1 }}>
+                      {getAttackFingerprint(finding.id)?.malicious_inputs.map(input => <Chip key={input} label={input} size="small" color="error" variant="outlined" />)}
+                    </Box>
+                    <Typography variant="caption" color="text.secondary">Benign behaviour controls</Typography>
+                    <Box display="flex" gap={1} flexWrap="wrap">
+                      {getAttackFingerprint(finding.id)?.benign_inputs.map(input => <Chip key={input} label={input} size="small" color="success" variant="outlined" />)}
+                    </Box>
                   </Paper>
                 )}
 

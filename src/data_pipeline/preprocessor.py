@@ -5,7 +5,7 @@ Preprocesses code for ML model training and vulnerability detection.
 
 import re
 import logging
-from typing import Any, Optional
+from typing import Optional
 from dataclasses import dataclass
 from pathlib import Path
 

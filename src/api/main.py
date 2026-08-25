@@ -5,12 +5,13 @@ and remediation suggestions.
 """
 
 import logging
+import os
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks, File, UploadFile
+from fastapi import FastAPI, HTTPException, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -25,6 +26,7 @@ from src.models.test_generator import SecurityTestGenerator
 from src.models.remediation_suggester import RemediationSuggester
 from src.models.secret_detector import SecretDetector
 from src.models.dependency_checker import DependencyChecker
+from src.models.attack_fingerprint import AttackFingerprintGenerator
 from src.integrations.github_repo_scanner import GitHubRepositoryScanner
 
 load_dotenv()
@@ -34,6 +36,62 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
+MAX_CODE_CHARS = 1_000_000
+
+
+def finding_to_dict(finding: VulnerabilityFinding) -> dict:
+    """Serialize a detector finding consistently across every scan endpoint."""
+    return {
+        "id": finding.id,
+        "category": finding.category.value,
+        "severity": finding.severity.value,
+        "title": finding.title,
+        "description": finding.description,
+        "code_snippet": finding.code_snippet,
+        "line_number": finding.line_number,
+        "cwe_id": finding.cwe_id,
+        "confidence": finding.confidence,
+        "remediation": finding.remediation,
+        "references": finding.references,
+        "source": finding.source,
+    }
+
+
+def fingerprints_for_findings(
+    findings: list[VulnerabilityFinding],
+    code: Optional[str] = None,
+    file_path: Optional[str] = None,
+    original_code: Optional[str] = None,
+    patched_code: Optional[str] = None,
+    patch_diff: Optional[str] = None,
+) -> list[dict]:
+    """Create one deterministic patch-aware verification contract per finding."""
+    return [
+        attack_fingerprint_generator.generate(
+            finding,
+            code=code,
+            file_path=file_path,
+            original_code=original_code,
+            patched_code=patched_code,
+            patch_diff=patch_diff,
+        ).to_dict()
+        for finding in findings
+    ]
+
+
+def finding_from_dict(data: dict) -> VulnerabilityFinding:
+    """Validate and hydrate an API finding payload for downstream generators."""
+    return VulnerabilityFinding(
+        id=data.get("id", ""),
+        category=VulnerabilityCategory(data.get("category", "injection")),
+        severity=VulnerabilitySeverity(data.get("severity", "medium")),
+        title=data.get("title", ""),
+        description=data.get("description", ""),
+        code_snippet=data.get("code_snippet", ""),
+        line_number=data.get("line_number", 0),
+        cwe_id=data.get("cwe_id"),
+        confidence=data.get("confidence", 0.0),
+    )
 
 
 # Initialize models
@@ -42,7 +100,8 @@ test_generator = SecurityTestGenerator()
 remediation_suggester = RemediationSuggester()
 secret_detector = SecretDetector()
 dependency_checker = DependencyChecker()
-repo_scanner = GitHubRepositoryScanner()
+attack_fingerprint_generator = AttackFingerprintGenerator()
+repo_scanner = GitHubRepositoryScanner(token=os.getenv("GITHUB_TOKEN"))
 
 
 @asynccontextmanager
@@ -65,11 +124,18 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Add CORS middleware
+# Keep browser access explicit. Set CORS_ALLOWED_ORIGINS for deployed clients.
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+    ).split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -79,9 +145,12 @@ app.add_middleware(
 
 class ScanRequest(BaseModel):
     """Request model for code scanning."""
-    code: str = Field(..., description="Code to scan for vulnerabilities")
+    code: str = Field(..., min_length=1, max_length=MAX_CODE_CHARS, description="Code to scan for vulnerabilities")
     language: str = Field(default="python", description="Programming language")
     file_path: Optional[str] = Field(None, description="Optional file path")
+    original_code: Optional[str] = Field(None, description="Optional pre-patch code for fingerprinting")
+    patched_code: Optional[str] = Field(None, description="Optional post-patch code for fingerprinting")
+    patch_diff: Optional[str] = Field(None, description="Optional unified diff for fingerprinting")
 
 
 class BatchScanRequest(BaseModel):
@@ -100,6 +169,15 @@ class RemediationRequest(BaseModel):
     findings: list[dict] = Field(..., description="Vulnerability findings")
 
 
+class AttackFingerprintRequest(BaseModel):
+    """Request model for reproducible attack verification inputs."""
+    findings: list[dict] = Field(..., description="Vulnerability findings")
+    original_code: Optional[str] = Field(None, description="Optional pre-patch code")
+    patched_code: Optional[str] = Field(None, description="Optional post-patch code")
+    patch_diff: Optional[str] = Field(None, description="Optional unified diff")
+    file_path: Optional[str] = Field(None, description="Optional source file path")
+
+
 class ApplyFixRequest(BaseModel):
     """Request model for applying a remediation fix."""
     fix_id: str = Field(..., description="Suggested fix ID to apply")
@@ -107,8 +185,8 @@ class ApplyFixRequest(BaseModel):
 
 class GitHubScanRequest(BaseModel):
     """Request model for GitHub repository scanning."""
-    owner: str = Field(..., description="GitHub repository owner")
-    repo: str = Field(..., description="GitHub repository name")
+    owner: str = Field(..., min_length=1, max_length=39, pattern=r"^[A-Za-z0-9-]+$", description="GitHub repository owner")
+    repo: str = Field(..., min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$", description="GitHub repository name")
 
 
 class RepositoryAnalysisRequest(BaseModel):
@@ -125,6 +203,7 @@ class ScanResponse(BaseModel):
     file_path: Optional[str]
     language: str
     findings: list[dict]
+    fingerprints: list[dict]
     scan_time_ms: float
     lines_scanned: int
     has_issues: bool
@@ -139,6 +218,12 @@ class TestGenerationResponse(BaseModel):
 class RemediationResponse(BaseModel):
     """Response model for remediation suggestions."""
     suggestions: list[dict]
+    count: int
+
+
+class AttackFingerprintResponse(BaseModel):
+    """Response model for vulnerability-derived attack fingerprints."""
+    fingerprints: list[dict]
     count: int
 
 
@@ -177,6 +262,7 @@ class HealthResponse(BaseModel):
     version: str
     timestamp: datetime
     ml_available: bool = False
+    ml_enabled: bool = False
     transformers_installed: bool = False
     httpx_installed: bool = False
     detector_loaded: bool = False
@@ -197,39 +283,20 @@ async def root():
 @app.get("/health", tags=["Health"], response_model=HealthResponse)
 async def health_check():
     """Health check endpoint."""
-    # Probe optional ML and network dependencies without failing
-    ml_available = False
-    transformers_installed = False
-    httpx_installed = False
+    # Do not import optional heavy libraries in a health check.
+    import importlib.util
+
+    ml_available = detector.classifier is not None
+    transformers_installed = importlib.util.find_spec("transformers") is not None
+    httpx_installed = importlib.util.find_spec("httpx") is not None
     detector_loaded = getattr(detector, "_is_loaded", False)
-
-    try:
-        import importlib
-
-        t = importlib.import_module("transformers")
-        transformers_installed = True
-    except Exception:
-        transformers_installed = False
-
-    try:
-        import importlib
-        torch_mod = importlib.import_module("torch")
-        ml_available = True
-    except Exception:
-        ml_available = False
-
-    try:
-        import importlib
-        importlib.import_module("httpx")
-        httpx_installed = True
-    except Exception:
-        httpx_installed = False
 
     return HealthResponse(
         status="healthy",
         version="0.1.0",
         timestamp=datetime.now(),
         ml_available=ml_available,
+        ml_enabled=detector.ml_enabled,
         transformers_installed=transformers_installed,
         httpx_installed=httpx_installed,
         detector_loaded=detector_loaded
@@ -239,7 +306,6 @@ async def health_check():
 @app.post("/api/v1/scan", tags=["Scanner"], response_model=ScanResponse)
 async def scan_code(
     request: ScanRequest,
-    background_tasks: BackgroundTasks
 ):
     """Scan code for vulnerabilities.
     
@@ -258,23 +324,15 @@ async def scan_code(
         )
         
         # Convert findings to dict
-        findings_dict = [
-            {
-                "id": f.id,
-                "category": f.category.value,
-                "severity": f.severity.value,
-                "title": f.title,
-                "description": f.description,
-                "code_snippet": f.code_snippet,
-                "line_number": f.line_number,
-                "cwe_id": f.cwe_id,
-                "confidence": f.confidence,
-                "remediation": f.remediation,
-                "references": f.references,
-                "source": getattr(f, "source", "pattern")
-            }
-            for f in findings
-        ]
+        findings_dict = [finding_to_dict(finding) for finding in findings]
+        fingerprints = fingerprints_for_findings(
+            findings,
+            code=request.code,
+            file_path=request.file_path,
+            original_code=request.original_code,
+            patched_code=request.patched_code,
+            patch_diff=request.patch_diff,
+        )
         
         scan_time_ms = (time.time() - start_time) * 1000
         lines_scanned = len(request.code.splitlines())
@@ -284,6 +342,7 @@ async def scan_code(
             file_path=request.file_path,
             language=request.language,
             findings=findings_dict,
+            fingerprints=fingerprints,
             scan_time_ms=scan_time_ms,
             lines_scanned=lines_scanned,
             has_issues=len(findings) > 0
@@ -313,27 +372,13 @@ async def batch_scan(request: BatchScanRequest):
                 language=language,
                 file_path=file_path
             )
+            fingerprints = fingerprints_for_findings(findings, code, file_path)
             
             results.append({
                 "file_path": file_path,
                 "language": language,
-                "findings": [
-                    {
-                        "id": f.id,
-                        "category": f.category.value,
-                        "severity": f.severity.value,
-                        "title": f.title,
-                        "description": f.description,
-                        "code_snippet": f.code_snippet,
-                        "line_number": f.line_number,
-                        "cwe_id": f.cwe_id,
-                        "confidence": f.confidence,
-                        "remediation": f.remediation,
-                        "references": f.references,
-                        "source": getattr(f, "source", "pattern")
-                    }
-                    for f in findings
-                ],
+                "findings": [finding_to_dict(finding) for finding in findings],
+                "fingerprints": fingerprints,
                 "has_issues": len(findings) > 0
             })
             
@@ -375,17 +420,7 @@ async def generate_tests(request: TestGenerationRequest):
         # Convert dict findings back to VulnerabilityFinding objects
         findings = []
         for f in request.findings:
-            finding = VulnerabilityFinding(
-                id=f.get("id", ""),
-                category=VulnerabilityCategory(f.get("category", "injection")),
-                severity=VulnerabilitySeverity(f.get("severity", "medium")),
-                title=f.get("title", ""),
-                description=f.get("description", ""),
-                code_snippet=f.get("code_snippet", ""),
-                line_number=f.get("line_number", 0),
-                cwe_id=f.get("cwe_id"),
-                confidence=f.get("confidence", 0.0)
-            )
+            finding = finding_from_dict(f)
             findings.append(finding)
         
         # Generate tests
@@ -427,6 +462,38 @@ async def get_test(test_id: str):
     }
 
 
+@app.post(
+    "/api/v1/attack-fingerprints",
+    tags=["Attack Verification"],
+    response_model=AttackFingerprintResponse,
+)
+async def generate_attack_fingerprints(request: AttackFingerprintRequest):
+    """Derive reproducible malicious and benign verification inputs from findings.
+
+    The returned inputs are intended for test and repair verification. They are
+    generated deterministically and are not executed by the API.
+    """
+    try:
+        fingerprints = []
+        for finding_data in request.findings:
+            finding = finding_from_dict(finding_data)
+            fingerprints.append(attack_fingerprint_generator.generate(
+                finding,
+                code=request.patched_code or request.original_code,
+                file_path=request.file_path,
+                original_code=request.original_code,
+                patched_code=request.patched_code,
+                patch_diff=request.patch_diff,
+            ).to_dict())
+
+        return AttackFingerprintResponse(fingerprints=fingerprints, count=len(fingerprints))
+    except (TypeError, ValueError) as e:
+        raise HTTPException(status_code=422, detail=f"Invalid finding data: {e}")
+    except Exception as e:
+        logger.error(f"Attack fingerprint generation failed: {e}")
+        raise HTTPException(status_code=500, detail="Could not generate attack fingerprints")
+
+
 @app.post("/api/v1/fix/suggest", tags=["Remediation"], response_model=RemediationResponse)
 async def suggest_fixes(request: RemediationRequest):
     """Suggest remediation code for detected vulnerabilities.
@@ -437,17 +504,7 @@ async def suggest_fixes(request: RemediationRequest):
         # Convert dict findings back to VulnerabilityFinding objects
         findings = []
         for f in request.findings:
-            finding = VulnerabilityFinding(
-                id=f.get("id", ""),
-                category=VulnerabilityCategory(f.get("category", "injection")),
-                severity=VulnerabilitySeverity(f.get("severity", "medium")),
-                title=f.get("title", ""),
-                description=f.get("description", ""),
-                code_snippet=f.get("code_snippet", ""),
-                line_number=f.get("line_number", 0),
-                cwe_id=f.get("cwe_id"),
-                confidence=f.get("confidence", 0.0)
-            )
+            finding = finding_from_dict(f)
             findings.append(finding)
         
         # Generate remediation suggestions
@@ -526,28 +583,14 @@ async def scan_file(
             language=language,
             file_path=file.filename
         )
+        fingerprints = fingerprints_for_findings(findings, code, file.filename)
         
         return {
             "scan_id": str(uuid.uuid4()),
             "file_name": file.filename,
             "language": language,
-            "findings": [
-                {
-                    "id": f.id,
-                    "category": f.category.value,
-                    "severity": f.severity.value,
-                    "title": f.title,
-                    "description": f.description,
-                    "code_snippet": f.code_snippet,
-                    "line_number": f.line_number,
-                    "cwe_id": f.cwe_id,
-                    "confidence": f.confidence,
-                    "remediation": f.remediation,
-                    "references": f.references,
-                    "source": getattr(f, "source", "pattern")
-                }
-                for f in findings
-            ],
+            "findings": [finding_to_dict(finding) for finding in findings],
+            "fingerprints": fingerprints,
             "has_issues": len(findings) > 0,
             "scan_time_ms": 0,
             "lines_scanned": len(code.splitlines())
@@ -606,28 +649,14 @@ async def scan_project(
                 file_path=file.filename
             )
             
-            findings_dict = [
-                {
-                    "id": f.id,
-                    "category": f.category.value,
-                    "severity": f.severity.value,
-                    "title": f.title,
-                    "description": f.description,
-                    "code_snippet": f.code_snippet,
-                    "line_number": f.line_number,
-                    "cwe_id": f.cwe_id,
-                    "confidence": f.confidence,
-                    "remediation": f.remediation,
-                    "references": f.references,
-                    "source": getattr(f, "source", "pattern")
-                }
-                for f in findings
-            ]
+            findings_dict = [finding_to_dict(finding) for finding in findings]
+            fingerprints = fingerprints_for_findings(findings, code, file.filename)
 
             results.append({
                 "file_name": file.filename,
                 "language": file_lang,
                 "findings": findings_dict,
+                "fingerprints": fingerprints,
                 "has_issues": len(findings) > 0,
                 "lines_scanned": len(code.splitlines())
             })
@@ -708,23 +737,7 @@ async def scan_github_repository(request: GitHubScanRequest):
                 )
                 
                 # Convert to dict format with full metadata
-                all_findings = [
-                    {
-                        "id": f.id,
-                        "category": f.category.value,
-                        "severity": f.severity.value,
-                        "title": f.title,
-                        "description": f.description,
-                        "code_snippet": f.code_snippet,
-                        "line_number": f.line_number,
-                        "cwe_id": f.cwe_id,
-                        "confidence": f.confidence,
-                        "remediation": f.remediation,
-                        "references": f.references,
-                        "source": getattr(f, "source", "pattern")
-                    }
-                    for f in findings
-                ]
+                all_findings = [finding_to_dict(finding) for finding in findings]
                 
                 # Add secret findings
                 all_findings.extend([

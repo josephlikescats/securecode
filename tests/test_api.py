@@ -48,6 +48,51 @@ class TestAPI:
         assert response.status_code == 200
         data = response.json()
         assert data["has_issues"] is True
+        assert len(data["fingerprints"]) == len(data["findings"])
+        fingerprint = data["fingerprints"][0]
+        assert fingerprint["finding_id"] == data["findings"][0]["id"]
+        assert fingerprint["security_invariant"]
+        assert fingerprint["malicious_inputs"]
+
+    def test_scan_fingerprint_accepts_patch_context(self, client):
+        original = "import os\nos.system(user_input)"
+        patched = "import subprocess\nsubprocess.run([user_input], shell=False)"
+        response = client.post("/api/v1/scan", json={
+            "code": patched,
+            "language": "python",
+            "file_path": "runner.py",
+            "original_code": original,
+            "patched_code": patched,
+        })
+
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["fingerprints"]) == len(data["findings"])
+        assert all(
+            fingerprint["patch_diff_signature"].startswith("sha256:")
+            for fingerprint in data["fingerprints"]
+        )
+
+    def test_attack_fingerprint_endpoint_accepts_patch_context(self, client):
+        response = client.post("/api/v1/attack-fingerprints", json={
+            "findings": [{
+                "id": "cmd_1",
+                "category": "injection",
+                "severity": "high",
+                "title": "Command Injection Vulnerability",
+                "description": "Shell command uses untrusted input.",
+                "code_snippet": "os.system(user_input)",
+                "line_number": 2,
+            }],
+            "file_path": "runner.py",
+            "original_code": "import os\nos.system(user_input)",
+            "patched_code": "import subprocess\nsubprocess.run([user_input], shell=False)",
+        })
+
+        assert response.status_code == 200
+        fingerprint = response.json()["fingerprints"][0]
+        assert fingerprint["patch_diff_signature"].startswith("sha256:")
+        assert fingerprint["expected_pre_patch_behavior"].startswith("A malicious")
     
     def test_scan_with_hardcoded_secret(self, client):
         """Test scan with hardcoded secret."""

@@ -3,7 +3,7 @@
 import pytest
 from src.data_pipeline.cve_fetcher import CVEFetcher, CVEEntry
 from src.data_pipeline.github_scraper import GitHubSecurityScraper, GitHubAdvisory
-from src.data_pipeline.preprocessor import CodePreprocessor, ProcessedCode
+from src.data_pipeline.preprocessor import CodePreprocessor
 
 
 class TestCVEFetcher:

@@ -3,9 +3,8 @@
 Provides integration with GitHub Actions for automated security scanning.
 """
 
-import json
 import logging
-from typing import Any, Optional
+from typing import Optional
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)

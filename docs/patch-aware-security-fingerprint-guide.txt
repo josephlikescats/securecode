@@ -1,0 +1,816 @@
+PATCH-AWARE SEMANTIC SECURITY FINGERPRINT
+SYSTEM ARCHITECTURE AND USER GUIDE
+
+Version: 1.0
+Project: SecureCode AI
+
+======================================================================
+1. OVERVIEW
+======================================================================
+
+Patch-Aware Semantic Security Fingerprints turn vulnerability findings into
+reproducible security verification contracts. For every finding, the system
+records the reported source and sink, describes the data-flow path, derives a
+security invariant, associates the finding with a patch signature, and
+provides bounded malicious and benign test inputs.
+
+The fingerprint is intended to become a regression-test seed:
+
+- Malicious inputs should be blocked, escaped, rejected, or neutralized after
+  the patch.
+- Benign inputs should continue to produce the expected normal behavior.
+- The same finding and patch should produce the same fingerprint ID across
+  repeated runs.
+
+The API generates test artifacts only. It does not execute attacker inputs.
+
+======================================================================
+2. SYSTEM ARCHITECTURE
+======================================================================
+
++----------------------+       +---------------------------+
+| Source files,        |       | Original and patched     |
+| uploads, or snippets |       | code, or unified diff    |
++----------+-----------+       +-------------+-------------+
+           |                                 |
+           v                                 v
++-----------------------------------------------------------+
+| FastAPI API Server                                       |
+| src/api/main.py                                         |
+|                                                         |
+|  Scan request validation and endpoint orchestration      |
++--------------------------+-------------------------------+
+                           |
+                           v
++-----------------------------------------------------------+
+| VulnerabilityDetection Engine                           |
+| src/models/vulnerability_detector.py                    |
+|                                                         |
+| Pattern rules plus optional ML classification           |
+| Produces VulnerabilityFinding objects                   |
++--------------------------+-------------------------------+
+                           |
+                           v
++-----------------------------------------------------------+
+| FingerprintGenerator                                    |
+| src/models/attack_fingerprint.py                       |
+|                                                         |
+| Data-flow metadata, invariant, patch signature,         |
+| malicious inputs, benign inputs, expected behavior,     |
+| canonical SHA-256 fingerprint ID                       |
++--------------------------+-------------------------------+
+                           |
+            +--------------+--------------+
+            |                             |
+            v                             v
++--------------------------+   +----------------------------+
+| JSON API response        |   | CI artifact                |
+| findings + fingerprints  |   | security-scan-results.json|
++------------+-------------+   +----------------------------+
+             |
+             v
++-----------------------------------------------------------+
+| React Dashboard                                          |
+| src/web/src/api/client.ts and src/web/src/pages          |
+|                                                         |
+| Displays findings, review data, remediation, and         |
+| fingerprint verification inputs                          |
++-----------------------------------------------------------+
+
+Major components
+
+1. Static code Scanner
+   Accepts source code from API requests, file uploads, projects, or the
+   repository scanner. It identifies the language and file path, then passes
+   code to the detector.
+
+2. VulnerabilityDetection engine
+   VulnerabilityDetector applies deterministic pattern heuristics for common
+   classes such as SQL injection, command injection, XSS, secrets, path
+   traversal, insecure deserialization, weak cryptography, and insecure
+   randomness. When configured dependencies are available, torch and
+   transformers provide an optional zero-shot ML path.
+
+3. FingerprintGenerator
+   AttackFingerprintGenerator converts each VulnerabilityFinding into a
+   structured AttackFingerprint. It uses category-specific bounded inputs and
+   derives locations, a concise data-flow path, an invariant, patch signature,
+   expected behavior, and a deterministic ID.
+
+4. API server
+   FastAPI and Pydantic validate request bodies, invoke scanning and
+   fingerprint generation, and serialize results as JSON. The API server is
+   implemented in src/api/main.py.
+
+5. React Dashboard
+   The Vite + React frontend calls the API through
+   src/web/src/api/client.ts. It can display findings, support review, and
+   trigger or present generated fingerprints for developers.
+
+6. Databases and supporting infrastructure
+   Docker Compose defines Postgres and Redis services for application storage
+   and caching or job coordination. The current fingerprint generation path is
+   deterministic and in-memory; persistence can store fingerprints keyed by
+   fingerprint_id, finding_id, repository, commit, and patch signature.
+
+7. Rust
+   No Rust component is currently used by this repository. The implemented
+   backend is Python-based.
+
+======================================================================
+3. END-TO-END DATA FLOW
+======================================================================
+
+Step 1: Submit code
+
+A caller submits code, language, and optionally file_path to /api/v1/scan.
+For patch-aware generation, the request may also include original_code,
+patched_code, or patch_diff.
+
+Step 2: Detect vulnerabilities
+
+The API calls VulnerabilityDetector.detect(). Pattern rules and optional ML
+classification produce VulnerabilityFinding objects. A finding includes an
+ID, category, severity, title, description, code snippet, line number, CWE,
+confidence, remediation, and references.
+
+Step 3: Reconstruct the reported path
+
+For each finding, FingerprintGenerator records:
+
+- The source location: file path and reported line, described as untrusted
+  input associated with the finding.
+- The sink location: file path and line containing the finding snippet.
+- A bounded path description containing source, propagation, and sink steps.
+
+This is a compact semantic representation suitable for reproducible scan
+artifacts. It does not claim to execute symbolic analysis or run source code.
+
+Step 4: Analyze patch context
+
+The caller can provide either:
+
+- original_code and patched_code, from which the generator creates a unified
+  diff; or
+- patch_diff directly.
+
+The generator computes:
+
+    patch_diff_signature = "sha256:" + SHA256(patch_diff)
+
+If no patch data is supplied, patch_diff_signature is "unavailable". The
+system does not invent a patch or infer a false patch relationship.
+
+Step 5: Derive the invariant
+
+The vulnerability category and finding title select an invariant template.
+Examples:
+
+- SQL injection:
+  Untrusted input must remain query data and must not alter SQL structure.
+- Command injection:
+  Untrusted input must not be interpreted as shell syntax or commands.
+- XSS:
+  Untrusted input must be escaped before it reaches an HTML or script sink.
+- Other categories:
+  Input associated with the finding must be validated or neutralized before
+  reaching its sink.
+
+Step 6: Generate bounded inputs
+
+The generator selects category-specific test vectors. Examples include:
+
+- SQL injection malicious inputs: ' OR '1'='1 and '; DROP TABLE users; --
+- Command injection malicious inputs: ; id and $(whoami)
+- XSS malicious inputs: <script>alert(1)</script>
+- Path traversal malicious inputs: ../../etc/passwd
+
+It also emits benign controls such as 42, report-2026, or
+profile/avatar.png, depending on the vulnerability type.
+
+Step 7: Produce expected behavior
+
+The pre-patch expectation states that a malicious input may reach the
+vulnerable sink and be interpreted unsafely. The post-patch expectation states
+that malicious inputs are blocked or neutralized while benign inputs remain
+valid. These are expectations for a reviewed test harness, not executable API
+commands.
+
+Step 8: Return and persist the result
+
+The scan response includes findings and one fingerprint per returned finding.
+The GitHub Actions security workflow stores fingerprints inside
+security-scan-results.json and uploads the JSON and Markdown summaries as a
+CI artifact.
+
+======================================================================
+4. FINGERPRINT CONTRACT
+======================================================================
+
+Each fingerprint contains the following fields:
+
+finding_id
+    The detector finding ID. This identifies the vulnerability contract.
+
+vulnerability_id
+    Backward-compatible alias for the finding ID.
+
+source_location
+    Object containing file_path, line, and a description of the untrusted
+    source represented by the finding.
+
+sink_location
+    Object containing file_path, line, and the code snippet or sink
+    description. When the scanned code contains the exact finding snippet,
+    the matching line is recorded.
+
+data_flow_path
+    Ordered textual path entries describing source, propagation, and sink.
+
+vulnerability_type
+    Normalized attack type such as sql_injection, command_injection,
+    cross_site_scripting, path_traversal, or generic_security_input.
+
+security_invariant
+    The property that must hold after the patch, for example:
+    "Untrusted input must not be interpreted as shell syntax or commands."
+
+patch_diff_signature
+    "sha256:<hex digest>" for the supplied unified diff, or "unavailable"
+    when no patch context was supplied.
+
+malicious_inputs
+    A bounded list of minimal representative inputs targeting the vulnerable
+    behavior.
+
+benign_inputs
+    A bounded list of normal values that should remain functional.
+
+expected_pre_patch_behavior
+    Expected result when the original vulnerable path receives malicious
+    input.
+
+expected_post_patch_behavior
+    Expected result after the patch, including both malicious-input safety and
+    benign-input compatibility.
+
+fingerprint_id
+    Stable identifier in the form af_<16 hexadecimal characters>. It is the
+    first 16 characters of the SHA-256 hash of canonical JSON containing the
+    finding ID, locations, path, vulnerability type, invariant, patch
+    signature, inputs, and expected behavior.
+
+attack_type
+    Backward-compatible attack type alias.
+
+expected_safe_behavior
+    Backward-compatible safe behavior description.
+
+verification_steps
+    Suggested steps for a reviewed test harness.
+
+confidence
+    Generator confidence based on whether the category has a known template.
+
+Deterministic ID algorithm
+
+1. Build the fingerprint contract fields in a fixed structure.
+2. Serialize the contract as JSON with sorted keys and compact separators.
+3. Encode the canonical JSON as UTF-8.
+4. Compute SHA-256.
+5. Prefix the first 16 hexadecimal characters with af_.
+
+Changing the patch, finding, path, invariant, or generated inputs changes the
+fingerprint ID. Repeating the same inputs and patch produces the same ID.
+
+======================================================================
+5. HTTP APIS AND INTERFACES
+======================================================================
+
+5.1 POST /api/v1/scan
+
+Purpose: Scan code and automatically generate one fingerprint per finding.
+
+Request body:
+
+{
+  "code": "import os\\nos.system(user_input)",
+  "language": "python",
+  "file_path": "runner.py",
+  "original_code": "import os\\nos.system(user_input)",
+  "patched_code": "import subprocess\\nsubprocess.run([user_input], shell=False)",
+  "patch_diff": null
+}
+
+Fields:
+
+- code: required source text.
+- language: optional language name; defaults to python.
+- file_path: optional source path.
+- original_code: optional pre-patch source.
+- patched_code: optional post-patch source.
+- patch_diff: optional unified diff. Use this instead of the two code fields
+  when the diff is already available.
+
+Example request:
+
+curl -sS -X POST http://127.0.0.1:8000/api/v1/scan \
+  -H "Content-Type: application/json" \
+  -d @scan-request.json
+
+Example response shape:
+
+{
+  "scan_id": "generated-uuid",
+  "file_path": "runner.py",
+  "language": "python",
+  "findings": [
+    {
+      "id": "command_injection_2",
+      "category": "injection",
+      "severity": "high",
+      "title": "Command Injection Vulnerability",
+      "description": "Potential command injection...",
+      "code_snippet": "os.system(user_input)",
+      "line_number": 2,
+      "cwe_id": "CWE-78",
+      "confidence": 0.85,
+      "remediation": "...",
+      "references": [],
+      "source": "pattern"
+    }
+  ],
+  "fingerprints": [
+    {
+      "fingerprint_id": "af_0123456789abcdef",
+      "finding_id": "command_injection_2",
+      "vulnerability_type": "command_injection",
+      "source_location": {
+        "file_path": "runner.py",
+        "line": 2,
+        "description": "untrusted input represented by the finding"
+      },
+      "sink_location": {
+        "file_path": "runner.py",
+        "line": 2,
+        "description": "os.system(user_input)"
+      },
+      "data_flow_path": [
+        "source: untrusted input near runner.py:2",
+        "propagation: os.system(user_input)",
+        "sink: Command Injection Vulnerability at runner.py:2"
+      ],
+      "security_invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+      "patch_diff_signature": "sha256:<64 hex characters>",
+      "malicious_inputs": ["; id", "$(whoami)"],
+      "benign_inputs": ["report-2026", "backup_01"],
+      "expected_pre_patch_behavior": "A malicious command_injection input reaches the vulnerable sink and may be interpreted unsafely.",
+      "expected_post_patch_behavior": "After the supplied patch, malicious inputs are blocked or neutralized; benign inputs remain valid. Reject shell metacharacters or invoke a fixed executable without shell interpretation.",
+      "verification_steps": ["..."],
+      "confidence": 0.9
+    }
+  ],
+  "scan_time_ms": 12.3,
+  "lines_scanned": 2,
+  "has_issues": true
+}
+
+5.2 POST /api/v1/attack-fingerprints
+
+Purpose: Generate fingerprints from findings already collected by another
+scan or tool.
+
+Request body:
+
+{
+  "findings": [
+    {
+      "id": "sql_1",
+      "category": "injection",
+      "severity": "high",
+      "title": "SQL Injection Vulnerability",
+      "description": "Query construction uses untrusted input.",
+      "code_snippet": "query = f'SELECT * FROM users WHERE id = {user_id}'",
+      "line_number": 1,
+      "cwe_id": "CWE-89"
+    }
+  ],
+  "file_path": "users.py",
+  "original_code": "query = f'SELECT * FROM users WHERE id = {user_id}'",
+  "patched_code": "query = 'SELECT * FROM users WHERE id = %s'",
+  "patch_diff": null
+}
+
+Example curl request:
+
+curl -sS -X POST http://127.0.0.1:8000/api/v1/attack-fingerprints \
+  -H "Content-Type: application/json" \
+  -d '{
+    "findings": [{
+      "id": "sql_1",
+      "category": "injection",
+      "severity": "high",
+      "title": "SQL Injection Vulnerability",
+      "description": "Query construction uses untrusted input.",
+      "code_snippet": "query = f\\"SELECT * FROM users WHERE id = {user_id}\\"",
+      "line_number": 1,
+      "cwe_id": "CWE-89"
+    }],
+    "file_path": "users.py",
+    "original_code": "query = f\\"SELECT * FROM users WHERE id = {user_id}\\"",
+    "patched_code": "query = \\"SELECT * FROM users WHERE id = %s\\""
+  }' | jq
+
+Response body:
+
+{
+  "fingerprints": [
+    {
+      "fingerprint_id": "af_<16 hex characters>",
+      "finding_id": "sql_1",
+      "source_location": {},
+      "sink_location": {},
+      "data_flow_path": [],
+      "vulnerability_type": "sql_injection",
+      "security_invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+      "patch_diff_signature": "sha256:<64 hex characters>",
+      "malicious_inputs": ["' OR '1'='1", "'; DROP TABLE users; --"],
+      "benign_inputs": ["42", "alice@example.com"],
+      "expected_pre_patch_behavior": "...",
+      "expected_post_patch_behavior": "..."
+    }
+  ],
+  "count": 1
+}
+
+5.3 Other scan interfaces
+
+The same fingerprint field is available in these scan results:
+
+- POST /api/v1/scan/batch
+- POST /api/v1/scan/file
+- POST /api/v1/scan/project
+
+The GitHub repository scanner returns repository-level finding data. The CI
+workflow directly invokes VulnerabilityDetector and
+AttackFingerprintGenerator so fingerprints are included in the generated
+security-scan-results.json artifact.
+
+5.4 API documentation
+
+When the backend is running, interactive OpenAPI documentation is available
+at:
+
+- http://127.0.0.1:8000/docs
+- http://127.0.0.1:8000/redoc
+
+======================================================================
+6. TECHNOLOGY STACK
+======================================================================
+
+Backend
+
+- Python 3.11 or newer.
+- FastAPI for HTTP routing and OpenAPI documentation.
+- Pydantic for request and response validation.
+- Uvicorn for local ASGI serving.
+- python-dotenv for environment configuration.
+- pytest and pytest-asyncio for automated tests.
+
+Detection and ML
+
+- Deterministic Python pattern heuristics are the primary detector path.
+- torch is used when the optional ML path is available.
+- transformers supplies tokenizer and zero-shot classification support.
+- The detector falls back to heuristics when ML packages or models are not
+  available.
+
+Frontend
+
+- Node.js and npm.
+- React.
+- Vite development and build tooling.
+- TypeScript.
+- API communication is centralized in src/web/src/api/client.ts.
+
+Infrastructure
+
+- Docker and Docker Compose.
+- Postgres for relational persistence in the full-stack environment.
+- Redis for caching or asynchronous coordination.
+- GitHub Actions for CI and security scan artifacts.
+
+Rust
+
+- No Rust implementation is present in the current repository.
+
+======================================================================
+7. REACT DASHBOARD
+======================================================================
+
+The dashboard provides a human-facing review surface over the API. Its role
+is to:
+
+- Submit code or uploaded files for scanning.
+- Display finding severity, category, location, and remediation context.
+- Present generated malicious and benign inputs as verification material.
+- Show invariant and patch signature information for review.
+- Trigger fingerprint generation when findings are already available.
+- Link developers to the next step: a reviewed regression test.
+
+Communication flow
+
+1. A page or component calls the API helper in
+   src/web/src/api/client.ts.
+2. The client sends JSON to the FastAPI server, normally at
+   http://127.0.0.1:8000.
+3. The response is parsed into findings and fingerprints.
+4. Dashboard components render the data for review.
+
+The browser should treat malicious_inputs as displayed test data. It should
+not automatically execute them.
+
+======================================================================
+8. SETUP INSTRUCTIONS
+======================================================================
+
+8.1 Prerequisites
+
+Install:
+
+- Python 3.11 or newer.
+- Git.
+- Node.js 16 or newer and npm.
+- Docker Desktop and Docker Compose if using the containerized setup.
+
+8.2 Backend development on Windows PowerShell
+
+    python -m venv .venv
+    .\\.venv\\Scripts\\Activate.ps1
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+    uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000
+
+Backend API:
+
+    http://127.0.0.1:8000
+
+8.3 Backend development on Linux or macOS
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+    uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000
+
+8.4 Frontend development
+
+In a second terminal:
+
+    cd src/web
+    npm ci
+    npm run dev
+
+Open:
+
+    http://127.0.0.1:3000
+
+8.5 Docker Compose
+
+From the repository root:
+
+    docker compose up --build
+
+This starts the API, web UI, Postgres, and Redis services defined by the
+repository's Docker Compose configuration.
+
+8.6 Run tests
+
+From the repository root:
+
+    python -m pytest -q
+
+======================================================================
+9. USAGE EXAMPLES
+======================================================================
+
+9.1 Scan vulnerable code
+
+Create scan-request.json:
+
+{
+  "code": "def get_user(user_id):\\n    query = f'SELECT * FROM users WHERE id = {user_id}'\\n    return db.execute(query)",
+  "language": "python",
+  "file_path": "users.py"
+}
+
+Run:
+
+    curl -sS -X POST http://127.0.0.1:8000/api/v1/scan \
+      -H "Content-Type: application/json" \
+      --data-binary @scan-request.json
+
+The result includes findings and a fingerprint for each finding. Without patch
+context, patch_diff_signature is "unavailable".
+
+9.2 Generate a fingerprint with original and patched code
+
+Create fingerprint-request.json:
+
+{
+  "findings": [
+    {
+      "id": "sql_1",
+      "category": "injection",
+      "severity": "high",
+      "title": "SQL Injection Vulnerability",
+      "description": "Query construction uses untrusted input.",
+      "code_snippet": "query = f'SELECT * FROM users WHERE id = {user_id}'",
+      "line_number": 1,
+      "cwe_id": "CWE-89"
+    }
+  ],
+  "file_path": "users.py",
+  "original_code": "query = f'SELECT * FROM users WHERE id = {user_id}'",
+  "patched_code": "query = 'SELECT * FROM users WHERE id = %s'"
+}
+
+Run:
+
+    curl -sS -X POST http://127.0.0.1:8000/api/v1/attack-fingerprints \
+      -H "Content-Type: application/json" \
+      --data-binary @fingerprint-request.json
+
+9.3 Generate a fingerprint from a unified diff
+
+The request can use patch_diff instead of original_code and patched_code:
+
+{
+  "findings": [
+    {
+      "id": "cmd_1",
+      "category": "injection",
+      "severity": "high",
+      "title": "Command Injection Vulnerability",
+      "description": "Shell command uses untrusted input.",
+      "code_snippet": "os.system(user_input)",
+      "line_number": 2,
+      "cwe_id": "CWE-78"
+    }
+  ],
+  "file_path": "runner.py",
+  "patch_diff": "@@ -1,2 +1,2 @@\\n-import os\\n-os.system(user_input)\\n+import subprocess\\n+subprocess.run([user_input], shell=False)"
+}
+
+======================================================================
+10. VERIFICATION WORKFLOW
+======================================================================
+
+A developer should use a fingerprint as a reviewed test specification:
+
+1. Scan the vulnerable revision and retain the finding and fingerprint.
+2. Apply the security patch.
+3. Generate or refresh the fingerprint with original_code and patched_code,
+   or with the patch diff.
+4. Write a unit test around the actual application function in a controlled
+   test environment.
+5. For every malicious input, assert that the patched function rejects,
+   escapes, sanitizes, neutralizes, or safely handles the value according to
+   the security_invariant and expected_post_patch_behavior.
+6. For every benign input, assert that normal behavior remains valid.
+7. Re-run the detector against the patched source and check that the finding
+   is absent or that the invariant is otherwise proven by the test.
+8. Store the fingerprint ID with the regression test or CI result.
+
+Illustrative pseudocode:
+
+    fingerprint = generate_fingerprint_for_finding(...)
+
+    for payload in fingerprint["malicious_inputs"]:
+        result = call_patched_function_in_sandbox(payload)
+        assert is_blocked_or_neutralized(result)
+
+    for value in fingerprint["benign_inputs"]:
+        result = call_patched_function_in_sandbox(value)
+        assert normal_behavior_is_preserved(result)
+
+The exact assertions depend on the application contract. A command wrapper
+may reject shell metacharacters. An HTML renderer may return escaped text. A
+database layer may use parameters so the payload remains data.
+
+======================================================================
+11. SECURITY CONSIDERATIONS
+======================================================================
+
+- The API does not execute malicious_inputs, original_code, patched_code, or
+  patch_diff.
+- Fingerprints are test vectors and expectations, not proof that a patch is
+  secure by themselves.
+- Run verification tests only in an isolated, reviewed, controlled harness.
+- Do not run generated payloads against production services or production
+  databases.
+- Treat uploaded source and patch text as sensitive code.
+- Avoid storing secrets in source, request logs, CI artifacts, or fingerprint
+  metadata.
+- Review generated invariants and inputs before using them as release gates.
+- ML results are probabilistic and optional; deterministic fingerprints should
+  still be reviewed alongside the detector confidence.
+- A patch signature identifies the supplied diff but does not cryptographically
+  prove repository provenance. Pair it with commit SHA, repository, and branch
+  metadata in CI when long-term tracking is required.
+
+======================================================================
+12. DETERMINISM AND CI INTEGRATION
+======================================================================
+
+Fingerprint determinism
+
+The ID is based on canonical JSON and SHA-256. It is reproducible when the
+following remain identical:
+
+- finding ID and metadata used by the contract,
+- source and sink location data,
+- data-flow path,
+- vulnerability type and invariant,
+- generated malicious and benign inputs,
+- patch diff signature.
+
+This lets CI compare fingerprints across commits. A changed patch or changed
+finding contract produces a new ID rather than silently reusing an old one.
+
+GitHub Actions integration
+
+The workflow .github/workflows/security-scan.yml:
+
+1. Checks out the repository.
+2. Installs Python dependencies.
+3. Walks supported source files.
+4. Runs VulnerabilityDetector.
+5. Runs AttackFingerprintGenerator for each finding.
+6. Writes each fingerprint under the finding's fingerprint property in
+   security-scan-results.json.
+7. Writes a human-readable security-scan-summary.md.
+8. Uploads both files in the security-scan-results artifact.
+9. Adds the summary to GitHub Actions output and pull requests.
+10. Fails the job when critical findings are present.
+
+Example CI result shape:
+
+{
+  "total_findings": 1,
+  "by_severity": {
+    "critical": 0,
+    "high": 1,
+    "medium": 0,
+    "low": 0,
+    "info": 0
+  },
+  "findings": [
+    {
+      "file": "src/example.py",
+      "line": 12,
+      "severity": "high",
+      "title": "Command Injection Vulnerability",
+      "cwe": "CWE-78",
+      "confidence": 0.85,
+      "fingerprint": {
+        "fingerprint_id": "af_<16 hex characters>",
+        "security_invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+        "patch_diff_signature": "unavailable"
+      }
+    }
+  ]
+}
+
+For full patch-aware historical tracking, CI can provide the base revision and
+head revision to the fingerprint endpoint, or generate a unified diff in a
+separate step and pass it as patch_diff. Store the resulting fingerprint ID,
+commit SHA, file path, and patch signature together.
+
+======================================================================
+13. TROUBLESHOOTING
+======================================================================
+
+Problem: ML packages or model loading fail.
+
+Resolution: The detector falls back to deterministic pattern heuristics. Check
+that torch and transformers are installed if ML classification is required.
+
+Problem: patch_diff_signature is "unavailable".
+
+Resolution: Include both original_code and patched_code, or provide patch_diff.
+
+Problem: a patched source still produces a finding.
+
+Resolution: The fingerprint is generated for every detector finding. Review
+the detector rule and use the fingerprint as a regression contract while the
+rule or application patch is corrected.
+
+Problem: generated inputs are not appropriate for the application.
+
+Resolution: Treat them as bounded suggestions. Review and adapt the test
+harness, invariant, and expected behavior for the concrete code path.
+
+======================================================================
+END OF GUIDE
+======================================================================

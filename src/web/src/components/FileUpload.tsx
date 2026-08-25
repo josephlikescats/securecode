@@ -1,409 +1,55 @@
-import { useState, useCallback } from 'react'
-import {
-  Box,
-  Typography,
-  Paper,
-  LinearProgress,
-  Chip,
-  IconButton,
-  Collapse
-} from '@mui/material'
-import {
-  CloudUpload as UploadIcon,
-  InsertDriveFile as FileIcon,
-  Delete as DeleteIcon,
-  ExpandMore as ExpandIcon,
-  ExpandLess as CollapseIcon
-} from '@mui/icons-material'
-import axios from 'axios'
+import { type ChangeEvent, type DragEvent, type ReactNode, useRef, useState } from 'react'
+import { Alert, Box, Button, Chip, LinearProgress, Paper, Stack, Typography } from '@mui/material'
+import { CloudUpload, DeleteOutline, InsertDriveFile } from '@mui/icons-material'
+import axios from '../api/client'
 
-interface UploadedFile {
-  name: string
-  size: number
-  content?: string
-}
+interface Finding { id: string; title: string; severity: string; description: string; line_number: number; cwe_id?: string }
+interface FileResult { file_name: string; language: string; findings?: Finding[]; error?: string }
+interface ProjectResult { total_files: number; total_findings: number; scan_time_ms: number; by_severity: Record<string, number>; results: FileResult[] }
 
-interface FileUploadProps {
-  onScanComplete?: (results: any) => void
-}
-
-export default function FileUpload({ onScanComplete }: FileUploadProps) {
-  const [files, setFiles] = useState<UploadedFile[]>([])
+export default function FileUpload() {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [isDragging, setIsDragging] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [results, setResults] = useState<any>(null)
-  const [expanded, setExpanded] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const [result, setResult] = useState<ProjectResult | null>(null)
+  const [error, setError] = useState('')
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragging(true)
-  }, [])
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragging(false)
-  }, [])
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    setIsDragging(false)
-    
-    const droppedFiles = Array.from(e.dataTransfer.files).map(file => ({
-      name: file.name,
-      size: file.size
-    }))
-    
-    setFiles(prev => [...prev, ...droppedFiles])
-  }, [])
-
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const selectedFiles = Array.from(e.target.files).map(file => ({
-        name: file.name,
-        size: file.size
-      }))
-      setFiles(prev => [...prev, ...selectedFiles])
-    }
-  }, [])
-
-  const removeFile = useCallback((index: number) => {
-    setFiles(prev => prev.filter((_, i) => i !== index))
-  }, [])
-
-  const clearFiles = useCallback(() => {
-    setFiles([])
-    setResults(null)
-  }, [])
-
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  const addFiles = (incoming: File[]) => setFiles(current => {
+    const existing = new Set(current.map(file => `${file.name}:${file.size}:${file.lastModified}`))
+    return [...current, ...incoming.filter(file => !existing.has(`${file.name}:${file.size}:${file.lastModified}`))]
+  })
+  const selectFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    addFiles(Array.from(event.target.files || []))
+    event.target.value = ''
   }
-
-  const handleScan = async () => {
-    if (files.length === 0) return
-
-    setUploading(true)
-    setProgress(0)
-    setResults(null)
-
+  const dropFiles = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault(); setIsDragging(false); addFiles(Array.from(event.dataTransfer.files))
+  }
+  const scan = async () => {
+    if (!files.length) return
+    setLoading(true); setError(''); setResult(null)
     try {
-      // Create FormData with files
-      const formData = new FormData()
-      
-      // Get actual file objects from the input
-      const fileInput = document.getElementById('file-input') as HTMLInputElement
-      if (fileInput?.files) {
-        Array.from(fileInput.files).forEach(file => {
-          formData.append('files', file)
-        })
-      }
-
-      // Simulate progress
-      const progressInterval = setInterval(() => {
-        setProgress(prev => Math.min(prev + 10, 90))
-      }, 200)
-
-      const response = await axios.post('/api/v1/scan/project', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data'
-        }
-      })
-
-      clearInterval(progressInterval)
-      setProgress(100)
-      setResults(response.data)
-      
-      if (onScanComplete) {
-        onScanComplete(response.data)
-      }
-    } catch (err: any) {
-      console.error('Scan failed:', err)
-    } finally {
-      setUploading(false)
-    }
+      const body = new FormData()
+      files.forEach(file => body.append('files', file, file.name))
+      const response = await axios.post<ProjectResult>('/api/v1/scan/project', body, { headers: { 'Content-Type': 'multipart/form-data' } })
+      setResult(response.data)
+    } catch (requestError: any) {
+      setError(requestError.response?.data?.detail || 'The project scan could not be completed.')
+    } finally { setLoading(false) }
   }
 
-  const getSeverityColor = (severity: string) => {
-    switch (severity) {
-      case 'critical': return 'error'
-      case 'high': return 'warning'
-      case 'medium': return 'info'
-      case 'low': return 'success'
-      default: return 'default'
-    }
-  }
+  return <Box>
+    <Paper variant="outlined" onDragOver={event => { event.preventDefault(); setIsDragging(true) }} onDragLeave={() => setIsDragging(false)} onDrop={dropFiles} onClick={() => inputRef.current?.click()} sx={{ p: 5, textAlign: 'center', cursor: 'pointer', borderStyle: 'dashed', borderWidth: 2, borderColor: isDragging ? 'primary.main' : 'divider', bgcolor: isDragging ? 'action.hover' : 'background.paper' }}>
+      <input ref={inputRef} type="file" multiple onChange={selectFiles} style={{ display: 'none' }} />
+      <CloudUpload color="primary" sx={{ fontSize: 44 }} /><Typography variant="h6" sx={{ mt: 1 }}>Drop source files here</Typography><Typography color="text.secondary">or click to select files for a single project scan</Typography>
+    </Paper>
+    {files.length > 0 && <CardSection title={`${files.length} selected file${files.length === 1 ? '' : 's'}`} action={<Button color="inherit" size="small" startIcon={<DeleteOutline />} onClick={() => { setFiles([]); setResult(null) }}>Clear</Button>}><Stack spacing={.75}>{files.map((file, index) => <Box key={`${file.name}-${file.lastModified}-${index}`} display="flex" justifyContent="space-between" alignItems="center" sx={{ p: 1, borderRadius: 1, bgcolor: 'background.default' }}><Stack direction="row" spacing={1} alignItems="center"><InsertDriveFile fontSize="small" /><Typography variant="body2">{file.name}</Typography></Stack><Stack direction="row" spacing={1} alignItems="center"><Chip size="small" label={`${Math.ceil(file.size / 1024)} KB`} /><Button size="small" onClick={() => setFiles(current => current.filter((_, fileIndex) => fileIndex !== index))}>Remove</Button></Stack></Box>)}</Stack><Button variant="contained" onClick={scan} disabled={loading} sx={{ mt: 2 }}>{loading ? 'Scanning files…' : `Scan ${files.length} file${files.length === 1 ? '' : 's'}`}</Button>{loading && <LinearProgress sx={{ mt: 2 }} />}</CardSection>}
+    {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+    {result && <CardSection title="Project scan results"><Stack direction="row" gap={1} flexWrap="wrap" sx={{ mb: 2 }}><Chip label={`${result.total_files} files scanned`} /><Chip label={`${result.total_findings} findings`} color={result.total_findings ? 'warning' : 'success'} /><Chip label={`${result.scan_time_ms.toFixed(0)} ms`} /></Stack>{result.results.map(file => <Paper key={file.file_name} variant="outlined" sx={{ p: 1.5, mb: 1 }}><Typography fontWeight={600}>{file.file_name}</Typography>{file.error ? <Alert severity="error" sx={{ mt: 1 }}>{file.error}</Alert> : <Typography variant="body2" color="text.secondary">{file.findings?.length || 0} findings · {file.language}</Typography>}</Paper>)}</CardSection>}
+  </Box>
+}
 
-  return (
-    <Box>
-      {/* Drop Zone */}
-      <Paper
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        sx={{
-          p: 4,
-          textAlign: 'center',
-          border: '2px dashed',
-          borderColor: isDragging ? 'primary.main' : 'divider',
-          backgroundColor: isDragging ? 'action.hover' : 'background.paper',
-          cursor: 'pointer',
-          transition: 'all 0.2s ease',
-          '&:hover': {
-            borderColor: 'primary.main',
-            backgroundColor: 'action.hover'
-          }
-        }}
-        onClick={() => document.getElementById('file-input')?.click()}
-      >
-        <input
-          type="file"
-          id="file-input"
-          multiple
-          {...({ directory: '', webkitdirectory: '' } as any)}
-          onChange={handleFileSelect}
-          style={{ display: 'none' }}
-        />
-        
-        <UploadIcon sx={{ fontSize: 48, color: 'primary.main', mb: 2 }} />
-        
-        <Typography variant="h6" gutterBottom>
-          Drop project files here
-        </Typography>
-        
-        <Typography variant="body2" color="text.secondary">
-          or click to browse • Supports multiple files and folders
-        </Typography>
-      </Paper>
-
-      {/* File List */}
-      {files.length > 0 && (
-        <Box sx={{ mt: 2 }}>
-          <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
-            <Typography variant="subtitle2" color="text.secondary">
-              {files.length} file(s) selected
-            </Typography>
-            <Box>
-              <IconButton size="small" onClick={() => setExpanded(!expanded)}>
-                {expanded ? <CollapseIcon /> : <ExpandIcon />}
-              </IconButton>
-              <IconButton size="small" onClick={clearFiles}>
-                <DeleteIcon />
-              </IconButton>
-            </Box>
-          </Box>
-
-          <Collapse in={expanded}>
-            <Box sx={{ maxHeight: 200, overflow: 'auto' }}>
-              {files.map((file, index) => (
-                <Box
-                  key={index}
-                  display="flex"
-                  alignItems="center"
-                  justifyContent="space-between"
-                  sx={{
-                    p: 1,
-                    mb: 0.5,
-                    borderRadius: 1,
-                    backgroundColor: 'background.default'
-                  }}
-                >
-                  <Box display="flex" alignItems="center" gap={1}>
-                    <FileIcon fontSize="small" color="action" />
-                    <Typography variant="body2">{file.name}</Typography>
-                  </Box>
-                  <Box display="flex" alignItems="center" gap={1}>
-                    <Chip label={formatFileSize(file.size)} size="small" variant="outlined" />
-                    <IconButton size="small" onClick={() => removeFile(index)}>
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Box>
-                </Box>
-              ))}
-            </Box>
-          </Collapse>
-
-          {/* Scan Button */}
-          <Box sx={{ mt: 2, display: 'flex', gap: 2, alignItems: 'center' }}>
-            <Box
-              component="button"
-              onClick={handleScan}
-              disabled={uploading}
-              sx={{
-                px: 3,
-                py: 1.5,
-                border: 'none',
-                borderRadius: 1,
-                background: 'linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%)',
-                color: 'white',
-                cursor: uploading ? 'not-allowed' : 'pointer',
-                fontWeight: 600,
-                opacity: uploading ? 0.7 : 1,
-                transition: 'all 0.2s ease'
-              }}
-            >
-              {uploading ? 'Scanning...' : `Scan ${files.length} File(s)`}
-            </Box>
-
-            {uploading && (
-              <Box sx={{ flex: 1 }}>
-                <LinearProgress variant="determinate" value={progress} />
-              </Box>
-            )}
-          </Box>
-        </Box>
-      )}
-
-      {/* Results Summary */}
-      {results && (
-        <Box sx={{ mt: 3 }}>
-          <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-            <Typography variant="h6">Scan Results</Typography>
-            <Chip 
-              label={`${results.scan_time_ms?.toFixed(0) || 0}ms`} 
-              size="small" 
-              color="primary" 
-            />
-          </Box>
-
-          {/* Summary Cards */}
-          <Box display="flex" gap={2} flexWrap="wrap" mb={3}>
-            <Paper sx={{ p: 2, minWidth: 100, textAlign: 'center' }}>
-              <Typography variant="h4" color="error.main">
-                {results.by_severity?.critical || 0}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Critical</Typography>
-            </Paper>
-            <Paper sx={{ p: 2, minWidth: 100, textAlign: 'center' }}>
-              <Typography variant="h4" color="warning.main">
-                {results.by_severity?.high || 0}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">High</Typography>
-            </Paper>
-            <Paper sx={{ p: 2, minWidth: 100, textAlign: 'center' }}>
-              <Typography variant="h4" color="info.main">
-                {results.by_severity?.medium || 0}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Medium</Typography>
-            </Paper>
-            <Paper sx={{ p: 2, minWidth: 100, textAlign: 'center' }}>
-              <Typography variant="h4" color="success.main">
-                {results.by_severity?.low || 0}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">Low</Typography>
-            </Paper>
-          </Box>
-
-          {/* File Results */}
-          <Typography variant="subtitle2" gutterBottom>
-            Files Scanned ({results.total_files})
-          </Typography>
-          
-          {results.results?.map((fileResult: any, index: number) => (
-            <Paper
-              key={index}
-              sx={{
-                p: 2,
-                mb: 1,
-                borderLeft: '4px solid',
-                borderLeftColor: fileResult.has_issues ? 'warning.main' : 'success.main'
-              }}
-            >
-              <Box display="flex" justifyContent="space-between" alignItems="center">
-                <Box display="flex" alignItems="center" gap={1}>
-                  <FileIcon fontSize="small" />
-                  <Typography variant="body2" fontWeight={500}>
-                    {fileResult.file_name}
-                  </Typography>
-                </Box>
-                <Box display="flex" gap={1}>
-                  <Chip 
-                    label={fileResult.language} 
-                    size="small" 
-                    variant="outlined" 
-                  />
-                  <Chip 
-                    label={`${fileResult.findings?.length || 0} findings`}
-                    size="small"
-                    color={fileResult.has_issues ? 'warning' : 'success'}
-                  />
-                </Box>
-              </Box>
-
-              {fileResult.findings?.length > 0 && (
-                <Box sx={{ mt: 2 }}>
-                  {fileResult.findings.map((finding: any, findingIndex: number) => (
-                    <Paper key={finding.id || findingIndex} variant="outlined" sx={{ p: 2, mb: 1 }}>
-                      <Box display="flex" justifyContent="space-between" gap={2} flexWrap="wrap" sx={{ mb: 1 }}>
-                        <Typography variant="subtitle2">{finding.title}</Typography>
-                        <Chip
-                          label={finding.severity}
-                          size="small"
-                          color={getSeverityColor(finding.severity) as any}
-                        />
-                      </Box>
-
-                      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                        {finding.description}
-                      </Typography>
-
-                      <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: finding.remediation ? 1 : 0 }}>
-                        <Chip label={`Line ${finding.line_number}`} size="small" variant="outlined" />
-                        <Chip label={finding.cwe_id || 'N/A'} size="small" variant="outlined" />
-                        {typeof finding.confidence === 'number' && (
-                          <Chip label={`${Math.round(finding.confidence * 100)}% confidence`} size="small" variant="outlined" />
-                        )}
-                      </Box>
-
-                      {finding.code_snippet && (
-                        <Typography
-                          component="pre"
-                          sx={{
-                            m: 0,
-                            mb: 1,
-                            p: 1.5,
-                            borderRadius: 1,
-                            bgcolor: 'grey.900',
-                            color: 'grey.200',
-                            whiteSpace: 'pre-wrap',
-                            fontFamily: 'monospace',
-                            fontSize: '0.75rem',
-                            overflow: 'auto'
-                          }}
-                        >
-                          {finding.code_snippet}
-                        </Typography>
-                      )}
-
-                      {finding.remediation && (
-                        <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'success.light' }}>
-                          <Typography variant="subtitle2" color="success.contrastText" gutterBottom>
-                            Recommended Remediation
-                          </Typography>
-                          <Typography
-                            component="pre"
-                            sx={{
-                              m: 0,
-                              whiteSpace: 'pre-wrap',
-                              fontFamily: 'monospace',
-                              fontSize: '0.75rem',
-                              color: 'success.contrastText'
-                            }}
-                          >
-                            {finding.remediation}
-                          </Typography>
-                        </Box>
-                      )}
-                    </Paper>
-                  ))}
-                </Box>
-              )}
-            </Paper>
-          ))}
-        </Box>
-      )}
-    </Box>
-  )
+function CardSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return <Paper sx={{ p: 2, mt: 2 }}><Box display="flex" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}><Typography variant="subtitle1" fontWeight={600}>{title}</Typography>{action}</Box>{children}</Paper>
 }

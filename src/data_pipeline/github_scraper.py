@@ -6,7 +6,7 @@ Fetches security advisories and vulnerability reports from GitHub.
 import asyncio
 import logging
 from datetime import datetime
-from typing import Any, Optional
+from typing import Optional
 from dataclasses import dataclass, field
 
 import httpx

@@ -4,8 +4,8 @@ Provides integration with GitLab CI/CD for automated security scanning.
 """
 
 import logging
-from typing import Any, Optional
-from dataclasses import dataclass, field
+from typing import Optional
+from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
