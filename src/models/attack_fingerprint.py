@@ -1,9 +1,4 @@
-"""Deterministic attack-input fingerprints derived from scanner findings.
 
-Fingerprints are test artefacts, not exploit payloads: they pair a bounded set
-of representative malicious inputs with benign controls and expected behaviour
-that a repair can be verified against.
-"""
 
 import difflib
 import json

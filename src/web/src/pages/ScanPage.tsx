@@ -128,6 +128,7 @@ export default function ScanPage() {
   const [generatedTests, setGeneratedTests] = useState<GeneratedTest[]>([])
   const [attackFingerprints, setAttackFingerprints] = useState<AttackFingerprint[]>([])
   const [error, setError] = useState('')
+  const [scanId, setScanId] = useState('')
   const [scanTime, setScanTime] = useState(0)
   const [linesScanned, setLinesScanned] = useState(0)
   const [repoUrl, setRepoUrl] = useState('')
@@ -164,6 +165,7 @@ export default function ScanPage() {
     setSuggestions([])
     setGeneratedTests([])
     setAttackFingerprints([])
+    setScanId('')
     startProgress()
 
     try {
@@ -174,6 +176,7 @@ export default function ScanPage() {
 
       const findings = response.data.findings || []
       setResults(findings)
+      setScanId(response.data.scan_id || '')
       setScanTime(response.data.scan_time_ms)
       setLinesScanned(response.data.lines_scanned)
 
@@ -517,15 +520,31 @@ export default function ScanPage() {
         </Alert>
       )}
 
+      {scanId && results.length === 0 && !loading && (
+        <Card sx={{ mb: 3, border: '1px solid', borderColor: 'success.light' }}>
+          <CardContent>
+            <Alert severity="success" sx={{ mb: 1 }}>
+              No vulnerabilities found. Your code passed all security checks.
+            </Alert>
+            <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+              Scan ID: {scanId}
+            </Typography>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Results Display */}
       {results.length > 0 && (
         <Card sx={{ bgcolor: '#0e1727', color: '#fff' }}>
           <CardContent sx={{ color: '#fff' }}>
             {/* Summary Cards */}
             <Box display="flex" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-              <Typography variant="h6" sx={{ color: 'text.primary' }}>
-                Scan Results ({results.length} findings)
-              </Typography>
+              <Box>
+                <Typography variant="h6" sx={{ color: 'text.primary' }}>
+                  Scan Results ({results.length} findings)
+                </Typography>
+                {scanId && <Typography variant="caption" sx={{ color: '#cbd5e1', fontFamily: 'monospace' }}>Scan ID: {scanId}</Typography>}
+              </Box>
               <Box display="flex" gap={1}>
                 <Chip label={`${scanTime.toFixed(0)}ms`} size="small" color="primary" variant="outlined" />
                 <Chip label={`${linesScanned} lines`} size="small" variant="outlined" />
@@ -589,6 +608,11 @@ export default function ScanPage() {
                     size="small"
                   />
                 </Box>
+
+                <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 1 }}>
+                  <Chip label={`Finding ID: ${finding.id}`} size="small" variant="outlined" sx={{ color: '#cbd5e1', borderColor: '#64748b', fontFamily: 'monospace' }} />
+                  {getAttackFingerprint(finding.id) && <Chip label={`Fingerprint ID: ${getAttackFingerprint(finding.id)?.fingerprint_id}`} size="small" variant="outlined" sx={{ color: '#fed7aa', borderColor: '#fb923c', fontFamily: 'monospace' }} />}
+                </Box>
                 
                 <Typography variant="body2" color="text.primary" sx={{ mb: 1 }}>
                   {finding.description}
@@ -641,25 +665,25 @@ export default function ScanPage() {
                 </Box>
 
                 {finding.remediation && (
-                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#f0fdf4', border: '1px solid', borderColor: 'success.light' }}>
+                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#f0fdf4', color: '#14532d', border: '1px solid', borderColor: 'success.light' }}>
                     <Typography variant="subtitle2" color="success.dark" gutterBottom>
                       Recommended Remediation
                     </Typography>
-                    <Typography component="pre" sx={{ m: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.8rem', color: 'text.primary' }}>
+                    <Typography component="pre" sx={{ m: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.8rem', color: '#14532d' }}>
                       {finding.remediation}
                     </Typography>
                   </Paper>
                 )}
 
                 {getSuggestion(finding.id) && (
-                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#eff6ff', border: '1px solid', borderColor: 'primary.light' }}>
+                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#eff6ff', color: '#172554', border: '1px solid', borderColor: 'primary.light' }}>
                     <Typography variant="subtitle2" color="primary.dark" gutterBottom>
                       Fix Suggestion: {getSuggestion(finding.id)?.title}
                     </Typography>
-                    <Typography variant="body2" color="text.primary" sx={{ mb: 1 }}>
+                    <Typography variant="body2" sx={{ mb: 1, color: '#172554' }}>
                       {getSuggestion(finding.id)?.explanation}
                     </Typography>
-                    <Typography component="pre" sx={{ m: 0, p: 1.5, borderRadius: 1, bgcolor: 'grey.900', color: 'grey.200', whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.75rem', overflow: 'auto' }}>
+                    <Typography component="pre" sx={{ m: 0, p: 1.5, borderRadius: 1, bgcolor: 'grey.900', color: '#f8fafc', whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.75rem', overflow: 'auto' }}>
                       {getSuggestion(finding.id)?.fixed_code}
                     </Typography>
                   </Paper>
@@ -677,21 +701,26 @@ export default function ScanPage() {
                 )}
 
                 {getAttackFingerprint(finding.id) && (
-                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#fff7ed', border: '1px solid', borderColor: 'warning.light' }}>
+                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#fff7ed', color: '#431407', border: '1px solid', borderColor: 'warning.light' }}>
                     <Box display="flex" justifyContent="space-between" gap={2} flexWrap="wrap" sx={{ mb: 1 }}>
-                      <Typography variant="subtitle2" color="warning.dark">
-                        Attack fingerprint: {getAttackFingerprint(finding.id)?.attack_type.replace(/_/g, ' ')}
-                      </Typography>
+                      <Box>
+                        <Typography variant="subtitle2" color="warning.dark">
+                          Attack fingerprint: {getAttackFingerprint(finding.id)?.attack_type.replace(/_/g, ' ')}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#7c2d12', fontFamily: 'monospace' }}>
+                          ID: {getAttackFingerprint(finding.id)?.fingerprint_id}
+                        </Typography>
+                      </Box>
                       <Chip label={`${Math.round((getAttackFingerprint(finding.id)?.confidence || 0) * 100)}% confidence`} size="small" color="warning" />
                     </Box>
-                    <Typography variant="body2" color="text.primary" sx={{ mb: 1 }}>
+                    <Typography variant="body2" sx={{ mb: 1, color: '#431407' }}>
                       {getAttackFingerprint(finding.id)?.expected_safe_behavior}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">Malicious verification inputs</Typography>
+                    <Typography variant="caption" sx={{ color: '#7c2d12' }}>Malicious verification inputs</Typography>
                     <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 1 }}>
                       {getAttackFingerprint(finding.id)?.malicious_inputs.map(input => <Chip key={input} label={input} size="small" color="error" variant="outlined" />)}
                     </Box>
-                    <Typography variant="caption" color="text.secondary">Benign behaviour controls</Typography>
+                    <Typography variant="caption" sx={{ color: '#7c2d12' }}>Benign behaviour controls</Typography>
                     <Box display="flex" gap={1} flexWrap="wrap">
                       {getAttackFingerprint(finding.id)?.benign_inputs.map(input => <Chip key={input} label={input} size="small" color="success" variant="outlined" />)}
                     </Box>

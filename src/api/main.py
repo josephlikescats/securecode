@@ -1,8 +1,3 @@
-"""FastAPI Main Application
-
-SecureCode AI API server for vulnerability scanning, test generation,
-and remediation suggestions.
-"""
 
 import logging
 import os
