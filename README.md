@@ -1,165 +1,314 @@
-﻿# SecureCode AI
+<div align="center">
 
-SecureCode AI is a prototype DevSecOps scanner that pairs deterministic rule-based detection with an optional ML-assisted path. It provides an HTTP API (FastAPI) and a Vite + React dashboard for interactive review of scan results, remediation suggestions, test generation, and deterministic attack fingerprints used for verification.
+# SecureCode
 
-## What this repository contains
+**A security scanner that follows the data, not the pattern.**
 
-- [API server entrypoint](src/api/main.py#L1) — FastAPI application exposing scan, test-generation, remediation, and attack-fingerprint endpoints
-- [Vulnerability detection logic](src/models/vulnerability_detector.py#L1) — pattern heuristics plus optional zero-shot ML classification
-- [Attack fingerprint generator](src/models/attack_fingerprint.py#L1) — deterministic test inputs derived from findings
-- [React dashboard](src/web) — UI that talks to the backend (default base URL `http://127.0.0.1:8000`)
-- [Sample vulnerable repo](sample_repos/demo-scan-repo/vulnerable.py#L1) — small example used for manual demos
+Static taint analysis for Python and JavaScript/TypeScript — real source→sink flows,
+argument-position aware, with an optional Claude layer that proposes patches
+your analyser has to approve.
 
-## High-level architecture
+[![CI](https://github.com/josephlikescats/codesec/actions/workflows/ci.yml/badge.svg)](https://github.com/josephlikescats/codesec/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
+[![Tests](https://img.shields.io/badge/tests-345%20passing-brightgreen.svg)](#testing)
+[![SARIF](https://img.shields.io/badge/output-SARIF%202.1.0-informational.svg)](#ci-integration)
+[![License](https://img.shields.io/badge/license-MIT-lightgrey.svg)](#license)
 
-SecureCode AI contains three main responsibilities:
+[Quick start](#quick-start) ·
+[CLI](#command-line) ·
+[Model layer](#optional-model-layer) ·
+[How detection works](#how-detection-works) ·
+[CI](#ci-integration) ·
+[API & dashboard](#api--dashboard)
 
-- Scanner: reads code and files, applies pattern rules (and optionally ML) to produce `VulnerabilityFinding` objects.
-- Generators: create remediation suggestions, unit-test scaffolds, and reproducible attack fingerprints from findings.
-- UI & Integrations: dashboard for human review and integrations (GitHub scanning, CI stubs).
+</div>
 
-The FastAPI server is the single API surface; the client is a React app configured to talk to `http://127.0.0.1:8000` by default. See [src/api/main.py](src/api/main.py#L1) and [src/web/src/api/client.ts](src/web/src/api/client.ts#L1).
+---
 
-## Quick start (local)
+## What it does
 
-Prerequisites
+```console
+$ python -m src.cli.main scan sample_repos/demo-scan-repo --fail-on high
 
-- Python 3.11+
-- Git
-- Node.js 16+ and npm
+[CRIT] OS command injection  [CWE-78 py-cmdi-system]
+       vulnerable.py:4 in run_command
+         line     8  source       input  -- Process stdin
+         line     8  assign       user  -- assignment
+         line     9  arg_pass     run_command  -- passed to run_command as argument 0
+         line     4  sink         os.system  -- argument 0 of os.system
+       sink: argument 0 of os.system   confidence 0.90
+       fix: Untrusted input must not be interpreted as shell syntax or commands.
 
-Backend (recommended for development)
+scanned     1 files, 12 lines in 0.00s
+findings    1  (1 critical)
+gate        1 finding(s) at or above high -- failing
+```
 
-PowerShell / Windows:
+Note the shape of that finding. The untrusted value enters at line 8, crosses a
+function boundary at line 9, and reaches the sink at line 4 — in a different
+function, *above* the line where the input appeared. That is a flow, not a
+match. No regular expression finds it, and a classifier reading 40-line chunks
+cannot tell you where it came from.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
+## Why it works this way
+
+|  | Pattern matching | Chunked ML | **SecureCode** |
+| --- | :---: | :---: | :---: |
+| Tells `execute(sql)` from `execute(sql, params)` | ✗ | ✗ | **✓** argument positions |
+| Follows a value across functions | ✗ | ✗ | **✓** interprocedural summaries |
+| Knows a sanitizer closed the path | ✗ | ✗ | **✓** tracked and reported |
+| Distinguishes a credential from a docstring | ✗ | ~ | **✓** literals from the parse tree |
+| Survives reformatting the file | ✗ | ✗ | **✓** position-free identity |
+| Says what it could *not* read | ✗ | ✗ | **✓** in every report format |
+
+The last row matters more than it looks. "No findings" and "no findings in the
+four files I could parse" are different claims, and only one of them is safe to
+merge on. Parse errors, diff-restricted scope, skipped languages and an
+exhausted model budget all travel with the result in every output format.
+
+**29 sink rules** across **11 CWEs** (15 Python, 14 JavaScript/TypeScript):
+injection (SQL, OS command, dynamic code, LDAP, XXE, server-side template),
+path traversal, SSRF, XSS including `dangerouslySetInnerHTML`, unsafe
+deserialization and open redirect.
+
+## Quick start
+
+```bash
+git clone https://github.com/josephlikescats/codesec.git
+cd codesec
+python -m venv .venv && source .venv/bin/activate   # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000
+
+python -m src.cli.main scan . --fail-on high
 ```
 
-Linux / macOS:
+No network, no API key and no model are needed for that — and never are, unless
+you explicitly ask for the model layer.
+
+## Command line
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000
+python -m src.cli.main scan <path> --fail-on high          # exit 0, 1 or 2
+python -m src.cli.main scan . --diff-base origin/main      # only what changed
+python -m src.cli.main scan . --format sarif -o out.sarif  # SARIF 2.1.0
+python -m src.cli.main scan . --write-baseline base.json   # accept the backlog
+python -m src.cli.main scan . --baseline base.json         # fail only on new
+python -m src.cli.main rules                               # the catalogue
 ```
 
-Open the API docs after the server starts:
+| Flag | What it does |
+| --- | --- |
+| `--fail-on` | Lowest severity that fails the build. Default `high`. |
+| `--format` | `table`, `json`, `sarif`, `junit`, `gitlab`. |
+| `--diff-base REF` | Scan only files changed since the fork point with `REF`. A clean result then means clean *in the changed files*, and the report says so. |
+| `--baseline` / `--write-baseline` | Accept an existing backlog, fail only on new findings. |
+| `--baseline-audit` | Report what the baseline matched, what is stale, and where one entry covers several findings. |
+| `--include-unresolved` | Let findings sourced at a parameter with no visible caller fail the build. They are reported either way. |
+| `--exit-zero` | Always exit 0 when the scan completed, whatever it found. |
 
-- http://127.0.0.1:8000/docs
-- http://127.0.0.1:8000/redoc
+**Exit codes have one meaning each:** `0` nothing at or above `--fail-on`,
+`1` something is, `2` the scan could not be performed. A scan that failed never
+looks like a scan that passed — a bad baseline, an unresolvable git ref and an
+unwritable output file are all `2`.
 
-Frontend (development)
+**Baselines are keyed on identity, not position.** The key is built from the
+rule, the sink callee, the argument index, the enclosing function, the source
+symbol and the chain of tainted symbols — no file path, no line number. An
+entry survives reformatting, inserted code above it, and renaming the file.
+Where one key covers more than one finding, the report says so rather than
+hiding it.
 
-```powershell
-cd src/web
-npm ci
-npm run dev
-```
+## Optional model layer
 
-Then visit the dashboard at http://127.0.0.1:3000
-
-Run tests
-
-```powershell
-python -m pytest -q
-```
-
-Run with Docker Compose (quick full-stack demo)
-
-```powershell
-docker compose up --build
-```
-
-This brings up the API (`:8000`), the web UI (`:3000`), and supporting infra (Postgres, Redis) as defined in `docker-compose.yml`.
-
-## How the scanner works (detailed)
-
-- Pattern heuristics: the `VulnerabilityDetector` scans code line-by-line for regex patterns (SQL injection, command injection, XSS, hardcoded secrets, path traversal, insecure deserialization, weak crypto, insecure randomness). See [src/models/vulnerability_detector.py](src/models/vulnerability_detector.py#L1).
-- Optional ML: if `transformers` and `torch` are installed, the detector will create a zero-shot classifier pipeline and add ML-suggested findings. The ML behavior is opt-in and fails gracefully back to heuristics when dependencies are missing.
-- Findings: each detection produces a `VulnerabilityFinding` (id, category, severity, snippet, line number, confidence, remediation). These are serialized by the API and returned to callers.
-
-## Attack fingerprints — what they are and how they work
-
-- Purpose: Attack fingerprints are deterministic, bounded verification inputs derived from a `VulnerabilityFinding`. They are not exploit payloads to be executed by the API — instead they are test artifacts intended to help you validate that a fix prevents the unsafe behavior while preserving expected functionality.
-- Contents: a fingerprint includes `finding_id`, `source_location`, `sink_location`, `data_flow_path`, `vulnerability_type`, `security_invariant`, `patch_diff_signature`, `malicious_inputs`, `benign_inputs`, `expected_pre_patch_behavior`, and `expected_post_patch_behavior`. The legacy `vulnerability_id`, `attack_type`, and `expected_safe_behavior` fields remain available for existing clients.
-- Patch awareness: provide `original_code` and `patched_code`, or a unified `patch_diff`, to bind the contract to a specific change. The diff is represented by a SHA256 signature; no patch context is reported as `unavailable` rather than guessed.
-- Determinism: the fingerprint ID is `af_` plus the first 16 characters of the SHA256 hash of the canonical fingerprint contract. Identical finding, path, patch, and inputs produce the same ID across runs; changing the patch changes the ID.
-- Mapping: common categories are mapped to templates (e.g., injection → SQL payloads such as "' OR '1'='1"; command injection → "; id", "$(whoami)"; XSS → "<script>alert(1)</script>"). The generator lives in [src/models/attack_fingerprint.py](src/models/attack_fingerprint.py#L1).
-
-Every `/api/v1/scan` response now includes a `fingerprints` array with one contract per returned finding. Batch, file, and project scans expose the same field. The `/api/v1/attack-fingerprints` endpoint additionally accepts `original_code`, `patched_code`, `patch_diff`, and `file_path` when a caller already has findings.
-
-## Demonstration: generating and using an attack fingerprint
-
-1. Start the backend (see Quick start). Ensure the server is reachable at `http://127.0.0.1:8000`.
-2. Scan an example vulnerable file. You can POST a code snippet to `/api/v1/scan` using `curl` or PowerShell. Example (bash):
+The default is deterministic. The model layer is strictly additive, and **no
+model output can fail a build** — by construction, not by convention.
 
 ```bash
-curl -sS -X POST http://127.0.0.1:8000/api/v1/scan \
-  -H "Content-Type: application/json" \
-  -d '{"code":"$(cat sample_repos/demo-scan-repo/vulnerable.py)","language":"python"}' | jq
+pip install anthropic                            # optional extra
+
+python -m src.cli.main scan . --mode hybrid      # engine + triage + gap discovery
+python -m src.cli.main scan . --repair           # propose patches, engine verifies them
+python -m src.cli.main scan . --mode llm         # the model alone, as a comparison arm
 ```
 
-Look for the returned `findings` array. Each item is a `VulnerabilityFinding` (example id `command_injection_3`).
+| Mode | What runs | Can it gate? |
+| --- | --- | :---: |
+| `engine` *(default)* | Taint analysis only. No network, no key, no SDK. | **yes** — this is the gate |
+| `hybrid` | Engine findings, plus model triage and a search for classes the rule catalogue has no rule for. | only the engine's findings |
+| `llm` | The model alone, not shown what the engine found. | **no** — the gate is disabled |
 
-3. Generate a patch-aware fingerprint for a finding by POSTing the findings list and patch context to `/api/v1/attack-fingerprints`:
+### The repair pass proposes; the analyser decides
 
-```bash
-curl -sS -X POST http://127.0.0.1:8000/api/v1/attack-fingerprints \
-  -H "Content-Type: application/json" \
-  -d '{"findings": [<PASTE_ONE_FINDING_JSON_HERE>], "file_path":"users.py", "original_code":"<OLD_CODE>", "patched_code":"<NEW_CODE>"}' | jq
-```
+A language model asked to fix a vulnerability produces something that looks
+like a fix every time, and looking like a fix is worth nothing. So a patch is
+applied to a copy of the file and the engine re-reads it. It is reported as
+**accepted** only if all four hold:
 
-The response contains the source-to-sink path, invariant, patch signature, malicious and benign inputs, and pre/post-patch expectations. The API only generates artifacts; it never executes the inputs.
+1. the file still parses,
+2. the finding being repaired is gone,
+3. no new finding appeared,
+4. no unrelated finding changed state.
 
-4. Demonstrate a safe verification flow (recommended approach — do not execute untrusted payloads in production):
+Plus two guards against the cheapest trick in the book — a model that deletes
+the function passes 1–4 trivially. The enclosing function must still exist, and
+the patched region must not have lost more than half its substantive lines.
 
-- Create a small unit test that invokes the vulnerable path in a controlled environment (local function call, not a running production service).
-- Use each `malicious_input` and assert the behavior matches `expected_safe_behavior` (for instance, the function returns an error or input is sanitized). Use `benign_inputs` to assert normal functionality is preserved.
+Everything else is reported as **rejected, with the reason**, which is usually
+information about the finding rather than about the model: a flow that cannot be
+fixed inside its own window is telling you where the real repair belongs.
+Accepted patches are emitted as a diff and as a SARIF `fixes` entry. **Nothing
+is ever written to your working tree.**
 
-Example pseudocode for a safe test (Python):
+### The rest of the guarantees
 
-```python
-from sample_repos.demo_scan_repo.vulnerable import run_command
+- **A proposed finding must be locatable.** The discovery pass may only report
+  what it can point at — a line number and the code on that line. A proposal
+  whose quoted code is not in the file is discarded and counted, because a
+  finding that cannot be located is indistinguishable from an invention.
+- **A model verdict cannot silence a finding** unless you pass
+  `--triage-suppress`. Even then the finding stays in the report with the
+  verdict, the confidence and the reason.
+- **Spend is measured, not estimated** — from each response's own usage figures
+  against a published price table. An unknown model id reports null rather than
+  a guess, and the budget is checked before every call.
+- **Re-scans are free and replay exactly.** Responses are cached by request, so
+  scanning the same commit twice costs nothing the second time.
+- **Failure degrades, never crashes.** A missing SDK, a rejected credential, a
+  safety refusal or an exhausted budget drops the run back to the engine's
+  result with a warning in every report format.
 
-def test_command_injection_patched():
-    # Patch or wrap run_command so it does not execute shell commands
-    safe_result = run_command('normal-input')
-    assert safe_result == 'expected result'
-    for payload in ['; id', '$(whoami)']:
-        result = run_command(payload)
-        assert 'rejected' in result or result == 'safe'
-```
+## How detection works
 
-Notes: the codebase intentionally treats fingerprints as verification helpers — the API will NOT run attacker inputs for you. If you need an executable harness, build a sandboxed test harness and review payloads carefully before running.
+Detection is static taint analysis. There is no ML classifier in the detection
+path and no regular expressions over raw lines.
+
+- **Parsing** — Python through the standard library `ast`; JavaScript,
+  TypeScript and TSX through tree-sitter. A file that does not parse is
+  reported as an error, never as clean.
+- **Flows** — the engine resolves an untrusted source, each propagation step,
+  and the sink, so a finding carries a real source→sink pair instead of a
+  single line. Function summaries carry taint across call boundaries within a
+  file.
+- **Argument positions** — sink rules name the *dangerous argument*. That is
+  what separates `cur.execute(query)` (taint in argument 0 → reported) from
+  `cur.execute(sql, (uid,))` (taint in argument 1 → not reported), and it is
+  why a real fix is detectable and a cosmetic edit is not.
+- **Sanitizers** — a flow neutralised by a recognised sanitizer is suppressed
+  *and retained*, then reported as a count. "Sanitised" and "not found" are
+  different claims about the code.
+- **Unconfirmed sources** — a flow starting at a function parameter with no
+  visible caller is real but unproven. Reported at reduced confidence and kept
+  out of the gate unless you opt in.
+- **Credentials** — matched against literals taken from the parse tree, never
+  lines of text, and redacted in the output. A security tool must not copy
+  secrets into its own reports.
+
+| Module | Role |
+| --- | --- |
+| [src/analysis/ir.py](src/analysis/ir.py) | Language-neutral findings, locations in absolute *and* function-relative coordinates |
+| [src/analysis/rules.py](src/analysis/rules.py) | Sources, sinks and sanitizers, matched on resolved access paths |
+| [src/analysis/engine.py](src/analysis/engine.py) | Scan dispatch and repository walking |
+| [src/analysis/normalise.py](src/analysis/normalise.py) | Token-level normalisation, so formatting cannot change an identity |
+| [src/analysis/secrets.py](src/analysis/secrets.py) | Credential detection from the parse tree |
+| [src/analysis/remediate.py](src/analysis/remediate.py) | Deterministic fixes: `rewrite`, `guarded` or `advisory` — and the caller can always tell which |
+| [src/agent/oracle.py](src/agent/oracle.py) | The engine used to judge model output |
 
 ## CI integration
 
-The [security scan workflow](.github/workflows/security-scan.yml) generates a fingerprint for every finding and stores it in `security-scan-results.json` as the finding's `fingerprint` object. The JSON and Markdown summary are uploaded as the `security-scan-results` artifact and included in pull request reporting. CI generation uses the current scanned code; a patch-bound contract can be generated by passing the before/after code or diff to the API endpoint above, then used by a reviewed, sandboxed regression test.
+```yaml
+- name: Security scan
+  run: |
+    pip install -r requirements.txt
+    python -m src.cli.main scan . \
+      --diff-base origin/${{ github.base_ref }} \
+      --baseline .securecode-baseline.json \
+      --format sarif --output results.sarif \
+      --fail-on high
 
-## Example: manual patch and verification
+- uses: github/codeql-action/upload-sarif@v3
+  if: always()
+  with:
+    sarif_file: results.sarif
+```
 
-1. Find the vulnerable code in [sample_repos/demo-scan-repo/vulnerable.py](sample_repos/demo-scan-repo/vulnerable.py#L1).
-2. Replace the unsafe `os.system(f"ls {user_input}")` with a safe call such as `subprocess.run(["ls", user_input], shell=False)` or validate `user_input` strictly.
-3. Re-run the scanner and confirm the finding disappears: POST the same code snippet to `/api/v1/scan` and check `has_issues`.
-4. Optionally generate a fingerprint and use it as the basis for a unit test as described above.
+SARIF carries the flow as `codeFlows`, the identity as `partialFingerprints`
+(so an alert is not re-opened by a reformat), suppressions with their
+justification for baselined and unconfirmed findings, and accepted patches as
+`fixes`. JUnit output drops into any test reporter; GitLab output goes straight
+into a Code Quality or SAST report artifact.
 
-## API quick references
+## API & dashboard
 
-- `POST /api/v1/scan` — body: `{ "code": "...", "language": "python", "original_code": "...", "patched_code": "..." }` returns findings and one `fingerprints` entry per finding.
-- `POST /api/v1/attack-fingerprints` — body: `{ "findings": [ ... ], "original_code": "...", "patched_code": "..." }` returns patch-aware `fingerprints` ready for verification.
+```bash
+uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000   # http://127.0.0.1:8000/docs
+cd src/web && npm ci && npm run dev                              # http://127.0.0.1:3000
+```
+
+The FastAPI app is the single API surface; the React dashboard talks to it and
+renders the taint path, not just the line. Scan history is kept in SQLite, and
+`/api/v1/stats` is computed from real scans.
+
+- `POST /api/v1/scan` — `{ "code": "...", "language": "python" }` → findings, each with its flow, plus one verification fingerprint per finding.
+- `GET  /api/v1/history` — previous scans.
+- `GET  /api/v1/stats` — aggregate counts.
+- `GET  /health` — liveness.
+
+Full schema at `/docs` (Swagger) or `/redoc`.
+
+### Verification fingerprints
+
+Each finding also yields a deterministic verification contract: the source and
+sink it was found at, the security invariant it breaks, a patch signature when
+before/after code is supplied, and bounded malicious and benign inputs for a
+regression test. The API never executes attacker inputs — build a sandboxed
+harness and review payloads before running them. See
+[docs/patch-aware-security-fingerprint-guide.txt](docs/patch-aware-security-fingerprint-guide.txt).
+
+## Project layout
+
+```
+src/
+  analysis/     the taint engine: parsing, rules, flows, sanitizers, secrets
+  agent/        optional model layer: client, prompts, oracle, pipeline
+  cli/          the scan gate: exit codes, formats, baselines, diff scope
+  report/       one report object -> table, JSON, SARIF, JUnit, GitLab
+  scan/         file selection and the scan runner
+  api/          FastAPI surface and scan history
+  web/          React + Vite dashboard
+tests/          345 tests
+```
+
+## Testing
+
+```bash
+python -m pytest -q          # 345 passing
+```
+
+The model layer is covered without a network or an API key: the HTTP transport
+is replaced, while the real client, prompts, pipeline, oracle and taint engine
+all run. Tests assert the things that matter — that a fake fix is rejected
+three different ways, that an unlocatable proposal is dropped, and that a
+missing SDK, a refusal and an exhausted budget each degrade the run without
+touching the exit code.
+
+## Docker
+
+```bash
+docker compose up --build
+```
 
 ## Troubleshooting
 
-- If the ML classifier does not load, check that `torch` and `transformers` are installed. The system will still work with pattern heuristics.
-- If you see encoding errors when scanning files, ensure you open files with UTF-8 or pass binary-safe content to the file upload endpoint.
+- **`No module named 'anthropic'` in `--mode hybrid`** — that is the optional
+  extra: `pip install anthropic`. The scan still completes on the engine's
+  result and says why the model pass did not run.
+- **Nothing reported in a file you expected findings in** — check the
+  `errors` and `unconfirmed` lines in the summary. A parse failure and a
+  parameter-sourced flow are both reported, and neither is a clean result.
+- **Encoding errors on Windows** — files are read as UTF-8 with replacement.
+  Terminal output is deliberately ASCII-only, because the Windows console
+  codepage raises on characters like `→`.
 
 ## License
 
-MIT License
+MIT

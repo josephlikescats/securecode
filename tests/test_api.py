@@ -147,27 +147,33 @@ class TestAPI:
         assert "tests" in data
         assert data["count"] > 0
     
-    def test_remediation_suggestion(self, client):
-        """Test remediation suggestion endpoint."""
+    def test_remediation_suggestion_requires_the_source(self, client):
+        """A fix is generated from the code; without it only a template exists.
+
+        The endpoint used to accept findings alone and answer with a canned
+        snippet naming variables from no real file. Requiring the source is
+        what makes the suggestion about the caller's code.
+        """
         response = client.post("/api/v1/fix/suggest", json={
-            "findings": [
-                {
-                    "id": "test_1",
-                    "category": "injection",
-                    "severity": "high",
-                    "title": "SQL Injection",
-                    "description": "SQL injection vulnerability",
-                    "code_snippet": "query = f'SELECT * FROM users WHERE id = {user_id}'",
-                    "line_number": 1,
-                    "cwe_id": "CWE-89"
-                }
-            ]
+            "findings": [{"id": "test_1", "severity": "high", "title": "SQL Injection"}],
         })
-        assert response.status_code == 200
-        data = response.json()
-        assert "suggestions" in data
-        assert data["count"] > 0
-    
+        assert response.status_code == 422
+        assert "code is required" in response.json()["detail"]
+
+    def test_remediation_suggestion_rewrites_the_real_code(self, client):
+        """The suggestion must rewrite the caller's own code."""
+        code = "\n".join(['from flask import request', 'import sqlite3', 'def get_user():', "    uid = request.args.get('id')", "    conn = sqlite3.connect('a.db')", "    return conn.cursor().execute('SELECT * FROM u WHERE id=' + uid)"]) + "\n"
+        response = client.post("/api/v1/fix/suggest", json={
+            "code": code, "language": "python", "file_path": "app.py",
+        })
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["count"] >= 1
+        fix = body["suggestions"][0]
+        assert fix["kind"] == "rewrite"
+        assert "uid" in fix["fixed_snippet"], "the fix must use the real identifier"
+        assert fix["applied"] is False
+
     def test_stats_endpoint(self, client):
         """Test stats endpoint."""
         response = client.get("/api/v1/stats")
@@ -177,21 +183,38 @@ class TestAPI:
         assert "vulnerabilities_found" in data
     
     def test_get_scan_by_id(self, client):
-        """Test get scan by ID."""
+        """An unknown scan id is a 404.
+
+        This previously returned 200 with a placeholder message, which made a
+        missing scan indistinguishable from a completed one.
+        """
         response = client.get("/api/v1/scan/test-123")
-        assert response.status_code == 200
+        assert response.status_code == 404
+        assert "Unknown scan id" in response.json()["detail"]
     
     def test_get_test_by_id(self, client):
         """Test get test by ID."""
         response = client.get("/api/v1/tests/test-123")
         assert response.status_code == 200
     
-    def test_apply_fix(self, client):
-        """Test apply fix endpoint."""
+    def test_apply_fix_reports_that_it_is_not_implemented(self, client):
+        """Applying a fix is not implemented, and must not pretend otherwise.
+
+        This previously asserted a 200 with ``{"status": "applied"}`` from an
+        endpoint that wrote nothing anywhere. The test passed and the feature
+        did not exist, which is the failure mode the assertion should have
+        been guarding against.
+        """
         response = client.post("/api/v1/fix/apply", json={"fix_id": "fix-123"})
-        assert response.status_code == 200
-    
-    def test_fix_history(self, client):
-        """Test fix history endpoint."""
+        assert response.status_code == 501
+        detail = response.json()["detail"]
+        assert detail["status"] == "not_implemented"
+        assert "not implemented" in detail["message"].lower()
+
+    def test_fix_history_says_why_it_is_empty(self, client):
+        """An empty list must be distinguishable from an absent feature."""
         response = client.get("/api/v1/fix/history")
         assert response.status_code == 200
+        body = response.json()
+        assert body["fixes"] == []
+        assert body["status"] == "not_implemented"

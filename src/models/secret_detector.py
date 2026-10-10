@@ -1,65 +1,111 @@
-"""Secret Detection Module
+"""Hardcoded credential detection.
 
-Detects secrets, API keys, and hardcoded credentials in code.
+This module is a thin adapter. The detection itself lives in
+:mod:`src.analysis.secrets`, which works from the **parse tree**: it looks at
+string literals and the names they are bound to, applies known-shape matching
+for provider tokens, and falls back to Shannon entropy with a placeholder
+filter. Line-oriented regex scanning -- what this module used to do -- cannot
+tell a credential from a comment, a docstring, a test fixture or a format
+string, and reported each of them.
+
+Two behaviours changed with the rewrite and both are deliberate:
+
+* **Confidence is no longer always ``critical``/``1.0``.** A known provider
+  token shape is near-certain; a high-entropy literal bound to a name like
+  ``password`` is likely; a short literal bound to such a name is weaker. The
+  engine grades these and the grade is passed through, because reporting a
+  weak signal as certain is what makes a scanner get ignored.
+* **Evidence is redacted.** The previous implementation put up to 50
+  characters of the matched text into its finding, which travelled into API
+  responses and logs -- a credential scanner that copies credentials into its
+  own output. Only a masked preview and the bound name are exposed now.
 """
 
+from __future__ import annotations
+
 import logging
-import re
+import os
 from dataclasses import dataclass
+from typing import Optional
+
+from src.analysis.engine import language_for
+from src.analysis.secrets import scan_secrets
 
 logger = logging.getLogger(__name__)
 
 
+def redact(value: str, keep: int = 2) -> str:
+    """A preview that identifies a literal without reproducing it."""
+    if not value:
+        return ""
+    if len(value) <= keep * 2:
+        return "*" * len(value)
+    return f"{value[:keep]}{'*' * (len(value) - keep * 2)}{value[-keep:]}"
+
+
 @dataclass
 class SecretFinding:
-    """Detected secret."""
-    type: str  # password, api_key, private_key, etc.
+    """A detected hardcoded credential.
+
+    ``evidence`` is a redacted preview, never the literal itself.
+    """
+
+    type: str
     line_number: int
-    severity: str  # critical, high
+    severity: str
     message: str
     evidence: str
+    cwe_id: str = "CWE-798"
+    confidence: float = 1.0
+    rule_id: str = ""
+    column: int = 0
+    name: str = ""
 
 
 class SecretDetector:
-    """Detects hardcoded secrets and credentials."""
-    
-    PATTERNS = {
-        "aws_key": re.compile(r"AKIA[0-9A-Z]{16}", re.IGNORECASE),
-        "private_key": re.compile(r"-----BEGIN RSA PRIVATE KEY-----", re.IGNORECASE),
-        "github_token": re.compile(r"ghp_[A-Za-z0-9_]{36,255}", re.IGNORECASE),
-        "slack_token": re.compile(r"xox[baprs]-[0-9]{12}-[0-9]{12}-[A-Za-z0-9_-]{32,34}", re.IGNORECASE),
-        "api_key": re.compile(r"api[_-]?key['\"]?\s*[:=]\s*['\"]?([A-Za-z0-9_\-]{20,})['\"]?", re.IGNORECASE),
-        "password": re.compile(r"password['\"]?\s*[:=]\s*['\"]?([^'\";\n]{8,})['\"]?", re.IGNORECASE),
-        "jwt": re.compile(r"eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", re.IGNORECASE),
-    }
-    
-    async def detect_secrets(self, code: str, filepath: str = "unknown") -> list[SecretFinding]:
-        """Detect secrets in code.
-        
-        Args:
-            code: Code content
-            filepath: File path for reference
-            
-        Returns:
-            List of detected secrets
+    """Detects hardcoded secrets and credentials from the parse tree."""
+
+    async def detect_secrets(
+        self,
+        code: str,
+        filepath: str = "unknown",
+        language: Optional[str] = None,
+    ) -> list[SecretFinding]:
+        """Credentials in ``code``.
+
+        ``language`` is inferred from ``filepath`` when not given. A file in a
+        language the analyser does not parse yields no findings rather than a
+        regex guess -- an unperformed check is not a clean result, and the
+        caller can see which languages are supported.
         """
+        resolved = language or language_for(filepath) or ""
+        if not resolved:
+            logger.debug(
+                "no parser for %s; skipping credential scan", os.path.basename(filepath)
+            )
+            return []
+
         findings = []
-        lines = code.split("\n")
-        
-        for line_num, line in enumerate(lines, 1):
-            # Skip comments
-            if line.strip().startswith("#"):
+        for finding in scan_secrets(code, filepath, resolved):
+            if not finding.is_reported:
                 continue
-            
-            for secret_type, pattern in self.PATTERNS.items():
-                matches = pattern.finditer(line)
-                for match in matches:
-                    findings.append(SecretFinding(
-                        type=secret_type,
-                        line_number=line_num,
-                        severity="critical",
-                        message=f"Potential {secret_type.replace('_', ' ')} detected",
-                        evidence=match.group()[:50]  # Truncate for safety
-                    ))
-        
+            label = finding.flow[0].detail if finding.flow else finding.title
+            name = finding.source_symbol or ""
+            findings.append(
+                SecretFinding(
+                    type=finding.rule_id.replace("secret-", "").replace("-", "_"),
+                    line_number=finding.sink.line,
+                    severity=getattr(finding.severity, "value", str(finding.severity)),
+                    message=f"Hardcoded credential: {label}",
+                    evidence=redact(name) if name else "",
+                    cwe_id=finding.cwe,
+                    confidence=finding.confidence,
+                    rule_id=finding.rule_id,
+                    column=finding.sink.col,
+                    name=name,
+                )
+            )
         return findings
+
+
+__all__ = ["SecretDetector", "SecretFinding", "redact"]

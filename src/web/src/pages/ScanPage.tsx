@@ -1,750 +1,488 @@
-import { useState, useRef } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
+  Alert,
+  AlertTitle,
   Box,
-  Card,
-  CardContent,
-  Typography,
   Button,
-  TextField,
-  Select,
-  MenuItem,
+  Chip,
+  CircularProgress,
   FormControl,
   InputLabel,
-  Chip,
-  Alert,
-  CircularProgress,
-  Divider,
-  Tabs,
-  Tab,
-  Paper,
-  IconButton
+  LinearProgress,
+  MenuItem,
+  Select,
+  Stack,
+  TextField,
+  Typography,
 } from '@mui/material'
-import {
-  Code as CodeIcon,
-  CloudUpload as UploadIcon,
-  Download as DownloadIcon,
-  Security as SecurityIcon,
-  GitHub as GitHubIcon
-} from '@mui/icons-material'
+import CodeRoundedIcon from '@mui/icons-material/CodeRounded'
+import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded'
+import GitHubIcon from '@mui/icons-material/GitHub'
+import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded'
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded'
+import { AnimatePresence, motion } from 'framer-motion'
+
 import axios from '../api/client'
-import FileUpload from '../components/FileUpload'
+import FindingCard from '../components/findings/FindingCard'
+import type { FindingLike, FixLike } from '../components/findings/FindingCard'
+import { itemVariants, listVariants, pageVariants } from '../design/motion'
+import { ACCENT, LINE, MONO_STACK, RADIUS, TYPE, WASH } from '../design/tokens'
 
-interface Finding {
-  id: string
-  category: string
-  severity: string
-  title: string
-  description: string
-  code_snippet?: string
-  line_number: number
-  cwe_id: string
-  confidence?: number
-  remediation?: string
-  references?: string[]
-  source?: string
-}
+/**
+ * The scan page.
+ *
+ * Rebuilt because the previous version put three different workflows behind a
+ * strip of small tabs, gave the editor about a third of the viewport, and then
+ * printed results as a flat list underneath. Everything was reachable and
+ * nothing had room.
+ *
+ * Now: the mode is a row of three targets that state what each one does, the
+ * editor gets the full column width, and results are collapsed cards carrying
+ * the taint path and the generated fix. Fixes are fetched alongside the scan,
+ * so a finding and its remediation arrive together rather than behind another
+ * click on another screen.
+ */
 
-interface RemediationSuggestion {
-  id: string
-  vulnerability_id: string
-  title: string
-  description: string
-  fixed_code: string
-  explanation: string
-  confidence: number
-}
+type Mode = 'paste' | 'upload' | 'github'
 
-interface GeneratedTest {
-  id: string
-  vulnerability_id: string
-  name: string
-  description: string
-  test_code: string
-}
+const LANGUAGES = [
+  { value: 'python', label: 'Python' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'typescript', label: 'TypeScript' },
+  { value: 'tsx', label: 'TSX / React' },
+]
 
-interface AttackFingerprint {
-  fingerprint_id: string
-  vulnerability_id: string
-  attack_type: string
-  malicious_inputs: string[]
-  benign_inputs: string[]
-  expected_safe_behavior: string
-  verification_steps: string[]
-  confidence: number
-}
+const SAMPLE = `from flask import request
+import sqlite3
 
-interface GitHubScanResult {
-  owner: string
-  repo: string
-  url: string
-  language: string
-  files_count: number
-  total_lines: number
-  files_scanned: number
-  total_findings: number
-  scan_time_ms: number
-  languages: Record<string, number>
-  sensitive_files: string[]
-  findings_by_severity: Record<string, number>
-  findings_by_file: Array<{
-    path: string
-    language: string
-    findings_count: number
-    findings: Array<{
-      id: string
-      category: string
-      severity: string
-      title: string
-      line_number?: number
-      source?: string
-      description?: string
-    }>
-  }>
-}
+@app.route("/user")
+def get_user():
+    uid = request.args.get("id")
+    conn = sqlite3.connect("app.db")
+    return conn.cursor().execute("SELECT * FROM users WHERE id=" + uid)
+`
 
-interface TabPanelProps {
-  children?: React.ReactNode
-  index: number
-  value: number
-}
+const MODES: { id: Mode; icon: typeof CodeRoundedIcon; label: string; hint: string }[] = [
+  { id: 'paste', icon: CodeRoundedIcon, label: 'Paste code', hint: 'A snippet or a whole file' },
+  { id: 'upload', icon: UploadFileRoundedIcon, label: 'Upload a file', hint: 'Read locally, sent once' },
+  { id: 'github', icon: GitHubIcon, label: 'GitHub repository', hint: 'Public repo, analysis only' },
+]
 
-function TabPanel(props: TabPanelProps) {
-  const { children, value, index, ...other } = props
-  return (
-    <div role="tabpanel" hidden={value !== index} {...other}>
-      {value === index && <Box sx={{ pt: 3 }}>{children}</Box>}
-    </div>
-  )
+interface ScanResult {
+  scan_id?: string
+  file_path?: string | null
+  language?: string | null
+  findings: FindingLike[]
+  lines_scanned?: number
+  scan_time_ms?: number
+  /** False when the file did not parse. Zero findings then means nothing was looked at. */
+  parse_ok?: boolean
+  error?: string | null
+  suppressed?: number
 }
 
 export default function ScanPage() {
-  const [tab, setTab] = useState(0)
-  const [code, setCode] = useState('')
+  const [mode, setMode] = useState<Mode>('paste')
+  const [code, setCode] = useState(SAMPLE)
   const [language, setLanguage] = useState('python')
-  const [loading, setLoading] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [results, setResults] = useState<Finding[]>([])
-  const [suggestions, setSuggestions] = useState<RemediationSuggestion[]>([])
-  const [generatedTests, setGeneratedTests] = useState<GeneratedTest[]>([])
-  const [attackFingerprints, setAttackFingerprints] = useState<AttackFingerprint[]>([])
-  const [error, setError] = useState('')
-  const [scanId, setScanId] = useState('')
-  const [scanTime, setScanTime] = useState(0)
-  const [linesScanned, setLinesScanned] = useState(0)
-  const [repoUrl, setRepoUrl] = useState('')
-  const [repoScanLoading, setRepoScanLoading] = useState(false)
-  const [repoScanError, setRepoScanError] = useState('')
-  const [repoScanResult, setRepoScanResult] = useState<GitHubScanResult | null>(null)
-  const progressRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [filePath, setFilePath] = useState('app.py')
+  const [owner, setOwner] = useState('')
+  const [repo, setRepo] = useState('')
 
-  const startProgress = () => {
-    setProgress(0)
-    progressRef.current = setInterval(() => {
-      setProgress(prev => Math.min(prev + 5, 95))
-    }, 150)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<ScanResult | null>(null)
+  const [fixes, setFixes] = useState<Record<string, FixLike>>({})
+  const [repoSummary, setRepoSummary] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  const reset = () => {
+    setError(null)
+    setResult(null)
+    setFixes({})
+    setRepoSummary(null)
   }
 
-  const stopProgress = () => {
-    if (progressRef.current) {
-      clearInterval(progressRef.current)
-      progressRef.current = null
-    }
-    setProgress(100)
-    setTimeout(() => setProgress(0), 500)
-  }
+  /** Fetch generated fixes for a scan's findings, keyed by finding id. */
+  const loadFixes = useCallback(
+    async (source: string, path: string, lang: string) => {
+      try {
+        const response = await axios.post('/api/v1/fix/suggest', {
+          code: source,
+          language: lang,
+          file_path: path,
+        })
+        const map: Record<string, FixLike> = {}
+        for (const suggestion of response.data.suggestions ?? []) {
+          map[suggestion.vulnerability_id] = suggestion as FixLike
+        }
+        setFixes(map)
+      } catch {
+        // A scan is still useful without fixes; failing to fetch them must
+        // not discard the findings the user already has.
+        setFixes({})
+      }
+    },
+    [],
+  )
 
-  const handleScan = async () => {
-    if (!code.trim()) {
-      setError('Please enter code to scan')
-      return
-    }
-
-    setLoading(true)
-    setError('')
-    setResults([])
-    setSuggestions([])
-    setGeneratedTests([])
-    setAttackFingerprints([])
-    setScanId('')
-    startProgress()
-
+  const scanCode = async (source: string, path: string, lang: string) => {
+    reset()
+    setBusy(true)
     try {
       const response = await axios.post('/api/v1/scan', {
-        code,
-        language
+        code: source,
+        language: lang,
+        file_path: path,
       })
-
-      const findings = response.data.findings || []
-      setResults(findings)
-      setScanId(response.data.scan_id || '')
-      setScanTime(response.data.scan_time_ms)
-      setLinesScanned(response.data.lines_scanned)
-
-      if (findings.length > 0) {
-        const [fixResponse, testResponse, fingerprintResponse] = await Promise.all([
-          axios.post('/api/v1/fix/suggest', { findings }),
-          axios.post('/api/v1/tests/generate', { findings, language }),
-          axios.post('/api/v1/attack-fingerprints', { findings })
-        ])
-
-        setSuggestions(fixResponse.data.suggestions || [])
-        setGeneratedTests(testResponse.data.tests || [])
-        setAttackFingerprints(fingerprintResponse.data.fingerprints || [])
-      }
-
-      sessionStorage.setItem('securecode.latestScan', JSON.stringify({
-        findings,
-        scanTime: response.data.scan_time_ms,
-        linesScanned: response.data.lines_scanned,
-        scannedAt: new Date().toISOString()
-      }))
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Scan failed. Please try again.')
+      setResult(response.data)
+      sessionStorage.setItem('securecode.latestScan', JSON.stringify(response.data))
+      await loadFixes(source, path, lang)
+    } catch (exc: any) {
+      setError(
+        exc?.response?.data?.detail ??
+          'Could not reach the scanner API. Check the API URL in settings.',
+      )
     } finally {
-      setLoading(false)
-      stopProgress()
+      setBusy(false)
     }
   }
 
-  const getSeverityColor = (severity: string) => {
-    switch (severity) {
-      case 'critical': return 'error'
-      case 'high': return 'warning'
-      case 'medium': return 'info'
-      case 'low': return 'success'
-      default: return 'default'
-    }
+  const onUpload = async (file: File) => {
+    const text = await file.text()
+    const guessed =
+      file.name.endsWith('.py') ? 'python'
+      : file.name.endsWith('.tsx') ? 'tsx'
+      : file.name.endsWith('.ts') ? 'typescript'
+      : 'javascript'
+    setCode(text)
+    setFilePath(file.name)
+    setLanguage(guessed)
+    await scanCode(text, file.name, guessed)
   }
 
-  const getSeverityCount = (severity: string) => {
-    return results.filter(f => f.severity === severity).length
-  }
-
-  const getSuggestion = (findingId: string) => {
-    return suggestions.find(suggestion => suggestion.vulnerability_id === findingId)
-  }
-
-  const getGeneratedTest = (findingId: string) => {
-    return generatedTests.find(test => test.vulnerability_id === findingId)
-  }
-
-  const getAttackFingerprint = (findingId: string) => {
-    return attackFingerprints.find(fingerprint => fingerprint.vulnerability_id === findingId)
-  }
-
-  const parseRepoUrl = (url: string): { owner: string; repo: string } | null => {
-    const normalized = url.trim().replace(/\/$/, '')
-
-    if (!normalized) {
-      return null
-    }
-
-    const githubUrlMatch = normalized.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)(?:\/.*)?$/i)
-    if (githubUrlMatch) {
-      return { owner: githubUrlMatch[1], repo: githubUrlMatch[2] }
-    }
-
-    const ownerRepoMatch = normalized.match(/^([\w-]+)\/([\w.-]+)$/)
-    if (ownerRepoMatch) {
-      return { owner: ownerRepoMatch[1], repo: ownerRepoMatch[2] }
-    }
-
-    return null
-  }
-
-  const handleRepoScan = async () => {
-    const parsed = parseRepoUrl(repoUrl)
-    if (!parsed) {
-      setRepoScanError('Enter a valid GitHub repository URL or owner/repo format.')
-      return
-    }
-
-    setRepoScanLoading(true)
-    setRepoScanError('')
-    setRepoScanResult(null)
-
+  const scanRepo = async () => {
+    reset()
+    setBusy(true)
     try {
       const response = await axios.post('/api/v1/scan/github', {
-        owner: parsed.owner,
-        repo: parsed.repo
+        owner: owner.trim(),
+        repo: repo.trim(),
       })
-
-      setRepoScanResult(response.data)
-    } catch (err: any) {
-      setRepoScanError(err.response?.data?.detail || 'Repository scan failed. Please try again.')
+      const data = response.data
+      const flattened: FindingLike[] = []
+      for (const file of data.findings_by_file ?? []) {
+        for (const finding of file.findings ?? []) {
+          flattened.push({ ...finding, file_path: file.path, language: file.language })
+        }
+      }
+      setResult({ findings: flattened, file_path: `${data.owner}/${data.repo}` })
+      setRepoSummary(
+        `${data.files_scanned} files scanned · ${data.total_lines?.toLocaleString?.() ?? 0} lines · ` +
+          `${data.total_findings} findings · ${Math.round(data.scan_time_ms ?? 0)}ms`,
+      )
+    } catch (exc: any) {
+      setError(
+        exc?.response?.data?.detail ??
+          'Repository scan failed. Public repositories only; unauthenticated requests are rate limited.',
+      )
     } finally {
-      setRepoScanLoading(false)
+      setBusy(false)
     }
   }
 
-  const exportResults = () => {
-    const data = {
-      scan_date: new Date().toISOString(),
-      language,
-      lines_scanned: linesScanned,
-      scan_time_ms: scanTime,
-      summary: {
-        total: results.length,
-        critical: getSeverityCount('critical'),
-        high: getSeverityCount('high'),
-        medium: getSeverityCount('medium'),
-        low: getSeverityCount('low')
-      },
-      findings: results
-    }
-    
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `security-scan-${Date.now()}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const findings = result?.findings ?? []
+  /** Parsing failed, so the scan examined nothing. Never a clean result. */
+  const notAnalysed = result?.parse_ok === false
+
+  const counts = useMemo(() => {
+    const out: Record<string, number> = {}
+    for (const finding of findings) out[finding.severity] = (out[finding.severity] ?? 0) + 1
+    return out
+  }, [findings])
 
   return (
-    <Box>
-      <Typography variant="h4" sx={{ mb: 3, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
-        <SecurityIcon color="primary" />
-        Scan Code
-      </Typography>
+    <motion.div initial="initial" animate="animate" variants={pageVariants}>
+      <Box sx={{ maxWidth: 1080 }}>
+        <Typography variant="h1" sx={{ mb: 1 }}>
+          Scan code
+        </Typography>
+        <Typography sx={{ color: 'text.secondary', mb: 4, maxWidth: 640 }}>
+          Nothing is installed and nothing is executed. The analyser parses the source
+          and follows untrusted values to the places they are used.
+        </Typography>
 
-      {/* Tab Selection */}
-      <Paper sx={{ mb: 3 }}>
-        <Tabs 
-          value={tab} 
-          onChange={(_, v) => setTab(v)}
-          variant="fullWidth"
-          sx={{ borderBottom: 1, borderColor: 'divider' }}
+        {/* ---------------------------------------------------- mode */}
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 1.5,
+            gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
+            mb: 3.5,
+          }}
         >
-          <Tab icon={<CodeIcon />} label="Paste Code" iconPosition="start" />
-          <Tab icon={<UploadIcon />} label="Upload Files" iconPosition="start" />
-          <Tab icon={<GitHubIcon />} label="GitHub Repo" iconPosition="start" />
-        </Tabs>
-      </Paper>
-
-      {/* Code Input Tab */}
-      <TabPanel value={tab} index={0}>
-        <Card sx={{ mb: 3 }}>
-          <CardContent>
-            <Typography variant="h6" sx={{ mb: 2 }}>Code Input</Typography>
-            
-            <FormControl sx={{ minWidth: 200, mb: 2 }}>
-              <InputLabel>Language</InputLabel>
-              <Select
-                value={language}
-                label="Language"
-                onChange={(e) => setLanguage(e.target.value)}
-              >
-                <MenuItem value="python">Python</MenuItem>
-                <MenuItem value="javascript">JavaScript</MenuItem>
-                <MenuItem value="typescript">TypeScript</MenuItem>
-                <MenuItem value="java">Java</MenuItem>
-                <MenuItem value="go">Go</MenuItem>
-                <MenuItem value="rust">Rust</MenuItem>
-              </Select>
-            </FormControl>
-
-            <TextField
-              fullWidth
-              multiline
-              rows={15}
-              placeholder="Paste your code here to scan for vulnerabilities..."
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              sx={{ mb: 2 }}
-            />
-
-            <Box display="flex" alignItems="center" gap={2}>
-              <Button
-                variant="contained"
-                size="large"
-                startIcon={loading ? <CircularProgress size={20} color="inherit" /> : undefined}
-                onClick={handleScan}
-                disabled={loading || !code.trim()}
-                sx={{ 
-                  background: 'linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%)',
-                  px: 4
-                }}
-              >
-                {loading ? 'Scanning...' : 'Run Security Scan'}
-              </Button>
-
-              {loading && progress > 0 && (
-                <Box sx={{ flex: 1, maxWidth: 200 }}>
-                  <CircularProgress variant="determinate" value={progress} size={36} />
-                </Box>
-              )}
-            </Box>
-          </CardContent>
-        </Card>
-      </TabPanel>
-
-      {/* File Upload Tab */}
-      <TabPanel value={tab} index={1}>
-        <FileUpload />
-      </TabPanel>
-
-      {/* GitHub Repo Scan Tab */}
-      <TabPanel value={tab} index={2}>
-        <Card sx={{ mb: 3 }}>
-          <CardContent>
-            <Typography variant="h6" sx={{ mb: 2 }}>GitHub Repository Scan</Typography>
-
-            <TextField
-              fullWidth
-              label="GitHub repository URL or owner/repo"
-              placeholder="https://github.com/owner/repo or owner/repo"
-              value={repoUrl}
-              onChange={(e) => setRepoUrl(e.target.value)}
-              sx={{ mb: 2 }}
-            />
-
-            <Box display="flex" gap={2} flexWrap="wrap">
-              <Button
-                variant="contained"
-                size="large"
-                startIcon={repoScanLoading ? <CircularProgress size={20} color="inherit" /> : <GitHubIcon />}
-                onClick={handleRepoScan}
-                disabled={repoScanLoading || !repoUrl.trim()}
+          {MODES.map(item => {
+            const Icon = item.icon
+            const active = mode === item.id
+            return (
+              <Box
+                key={item.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => { setMode(item.id); reset() }}
+                onKeyDown={e => { if (e.key === 'Enter') { setMode(item.id); reset() } }}
                 sx={{
-                  background: 'linear-gradient(90deg, #0f172a 0%, #1d4ed8 100%)',
-                  px: 4
+                  p: 2,
+                  cursor: 'pointer',
+                  borderRadius: `${RADIUS.lg}px`,
+                  border: `1px solid ${active ? ACCENT.primary : LINE.base}`,
+                  backgroundImage: active ? 'none' : WASH.card,
+                  backgroundColor: active ? 'rgba(99,102,241,.12)' : 'transparent',
+                  transition: 'border-color .2s, background-color .2s, transform .2s',
+                  '&:hover': { transform: 'translateY(-2px)', borderColor: active ? ACCENT.primary : LINE.strong },
                 }}
               >
-                {repoScanLoading ? 'Scanning repository...' : 'Scan GitHub Repo'}
-              </Button>
-            </Box>
-          </CardContent>
-        </Card>
+                <Icon sx={{ fontSize: 20, mb: 1, color: active ? ACCENT.primaryBright : 'text.disabled' }} />
+                <Typography sx={{ fontWeight: 650, fontSize: TYPE.small }}>{item.label}</Typography>
+                <Typography sx={{ fontSize: TYPE.micro, color: 'text.disabled', mt: 0.25 }}>
+                  {item.hint}
+                </Typography>
+              </Box>
+            )
+          })}
+        </Box>
 
-        {repoScanError && (
-          <Alert severity="error" sx={{ mb: 3 }}>
-            {repoScanError}
+        {/* --------------------------------------------------- input */}
+        <AnimatePresence mode="wait">
+          <motion.div key={mode} initial="initial" animate="animate" exit="exit" variants={pageVariants}>
+            {mode === 'paste' && (
+              <Box>
+                <Stack direction="row" spacing={1.5} sx={{ mb: 1.5 }} flexWrap="wrap" useFlexGap>
+                  <TextField
+                    label="File name"
+                    value={filePath}
+                    onChange={e => setFilePath(e.target.value)}
+                    sx={{ width: 220 }}
+                  />
+                  <FormControl size="small" sx={{ width: 190 }}>
+                    <InputLabel>Language</InputLabel>
+                    <Select value={language} label="Language" onChange={e => setLanguage(e.target.value)}>
+                      {LANGUAGES.map(l => (
+                        <MenuItem key={l.value} value={l.value}>{l.label}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <Box sx={{ flex: 1 }} />
+                  <Button onClick={() => setCode(SAMPLE)} sx={{ color: 'text.secondary' }}>
+                    Load example
+                  </Button>
+                </Stack>
+
+                <TextField
+                  value={code}
+                  onChange={e => setCode(e.target.value)}
+                  multiline
+                  minRows={16}
+                  fullWidth
+                  spellCheck={false}
+                  InputProps={{
+                    sx: {
+                      fontFamily: MONO_STACK,
+                      fontSize: '0.82rem',
+                      lineHeight: 1.65,
+                      alignItems: 'flex-start',
+                    },
+                  }}
+                />
+
+                <Button
+                  variant="contained"
+                  size="large"
+                  sx={{ mt: 2 }}
+                  disabled={busy || !code.trim()}
+                  onClick={() => scanCode(code, filePath, language)}
+                  startIcon={busy ? <CircularProgress size={15} color="inherit" /> : <PlayArrowRoundedIcon />}
+                >
+                  {busy ? 'Analysing…' : 'Analyse'}
+                </Button>
+              </Box>
+            )}
+
+            {mode === 'upload' && (
+              <Box
+                onDragOver={e => e.preventDefault()}
+                onDrop={async e => {
+                  e.preventDefault()
+                  const file = e.dataTransfer.files?.[0]
+                  if (file) await onUpload(file)
+                }}
+                onClick={() => fileInput.current?.click()}
+                sx={{
+                  p: 7,
+                  textAlign: 'center',
+                  cursor: 'pointer',
+                  borderRadius: `${RADIUS.xl}px`,
+                  border: `1.5px dashed ${LINE.strong}`,
+                  transition: 'border-color .2s, background-color .2s',
+                  '&:hover': { borderColor: ACCENT.primary, backgroundColor: 'rgba(99,102,241,.05)' },
+                }}
+              >
+                <input
+                  ref={fileInput}
+                  type="file"
+                  hidden
+                  accept=".py,.js,.jsx,.ts,.tsx"
+                  onChange={async e => {
+                    const file = e.target.files?.[0]
+                    if (file) await onUpload(file)
+                  }}
+                />
+                <UploadFileRoundedIcon sx={{ fontSize: 34, color: 'text.disabled', mb: 1.5 }} />
+                <Typography sx={{ fontWeight: 640, mb: 0.5 }}>
+                  Drop a file here, or click to choose
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.disabled' }}>
+                  .py · .js · .jsx · .ts · .tsx — read in your browser, sent once for analysis
+                </Typography>
+              </Box>
+            )}
+
+            {mode === 'github' && (
+              <Box>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
+                  <TextField label="Owner" placeholder="corydolphin" value={owner}
+                    onChange={e => setOwner(e.target.value)} sx={{ flex: 1 }} />
+                  <TextField label="Repository" placeholder="flask-cors" value={repo}
+                    onChange={e => setRepo(e.target.value)} sx={{ flex: 1 }} />
+                  <Button
+                    variant="contained"
+                    size="large"
+                    disabled={busy || !owner.trim() || !repo.trim()}
+                    onClick={scanRepo}
+                    startIcon={busy ? <CircularProgress size={15} color="inherit" /> : <GitHubIcon />}
+                  >
+                    {busy ? 'Scanning…' : 'Scan'}
+                  </Button>
+                </Stack>
+                <Typography variant="body2" sx={{ color: 'text.disabled' }}>
+                  The repository is cloned to a temporary directory and read. Nothing is
+                  installed, built or executed. Unauthenticated requests are rate limited
+                  by GitHub — set <code>GITHUB_TOKEN</code> on the server to raise that.
+                </Typography>
+              </Box>
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        {busy && <LinearProgress sx={{ mt: 3, borderRadius: 99 }} />}
+
+        {error && (
+          <Alert severity="error" sx={{ mt: 3 }} onClose={() => setError(null)}>
+            {error}
           </Alert>
         )}
 
-        {repoScanResult && (
-          <Card sx={{ bgcolor: '#0e1727', color: '#fff' }}>
-            <CardContent sx={{ color: '#fff' }}>
-              <Typography variant="h6" sx={{ mb: 2, color: '#fff' }}>
-                Repository Scan Result
-              </Typography>
-
-              <Box display="grid" gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap={2} sx={{ mb: 3 }}>
-                <Paper sx={{ p: 2, bgcolor: '#13233d', color: '#fff' }}>
-                  <Typography variant="subtitle2" color="#fff">Repository</Typography>
-                  <Typography color="#fff">{repoScanResult.owner}/{repoScanResult.repo}</Typography>
-                  <Typography variant="caption" component="a" href={repoScanResult.url} target="_blank" rel="noopener noreferrer" sx={{ display: 'block', mt: 1 }} color="#93c5fd">
-                    View on GitHub
-                  </Typography>
-                </Paper>
-                <Paper sx={{ p: 2, bgcolor: '#13233d', color: '#fff' }}>
-                  <Typography variant="subtitle2" color="#fff">Primary Language</Typography>
-                  <Typography color="#fff">{repoScanResult.language}</Typography>
-                </Paper>
-                <Paper sx={{ p: 2, bgcolor: '#13233d', color: '#fff' }}>
-                  <Typography variant="subtitle2" color="#fff">Files Scanned</Typography>
-                  <Typography color="#fff">{repoScanResult.files_scanned}/{repoScanResult.files_count}</Typography>
-                </Paper>
-                <Paper sx={{ p: 2, bgcolor: '#13233d', color: '#fff' }}>
-                  <Typography variant="subtitle2" color="#fff">Findings</Typography>
-                  <Typography color="#fff">{repoScanResult.total_findings}</Typography>
-                </Paper>
-                <Paper sx={{ p: 2, bgcolor: '#13233d', color: '#fff' }}>
-                  <Typography variant="subtitle2" color="#fff">Scan Time</Typography>
-                  <Typography color="#fff">{repoScanResult.scan_time_ms.toFixed(0)} ms</Typography>
-                </Paper>
-              </Box>
-
-              <Box display="flex" gap={2} flexWrap="wrap" sx={{ mb: 3 }}>
-                {Object.entries(repoScanResult.findings_by_severity).map(([severity, count]) => (
-                  <Paper key={severity} sx={{ p: 2, minWidth: 120, textAlign: 'center', bgcolor: '#13233d', color: '#fff' }}>
-                    <Typography variant="h5" fontWeight={600} color="#fff">{count}</Typography>
-                    <Typography variant="caption" color="#fff" sx={{ textTransform: 'capitalize' }}>{severity}</Typography>
-                  </Paper>
-                ))}
-              </Box>
-
-              {repoScanResult.sensitive_files.length > 0 && (
-                <Box sx={{ mb: 2 }}>
-                  <Typography variant="subtitle2" sx={{ mb: 1 }}>Sensitive files detected</Typography>
-                  <Box display="flex" gap={1} flexWrap="wrap">
-                    {repoScanResult.sensitive_files.map((file) => (
-                      <Chip key={file} label={file} size="small" />
-                    ))}
-                  </Box>
-                </Box>
-              )}
-
-              <Divider sx={{ mb: 2 }} />
-
-              {repoScanResult.findings_by_file.length > 0 ? (
-                repoScanResult.findings_by_file.map((fileResult, index) => (
-                  <Box key={index} sx={{ mb: 3, color: 'text.primary' }}>
-                    <Typography variant="subtitle1" sx={{ mb: 1 }} color="text.primary">{fileResult.path}</Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                      {fileResult.findings_count} findings in {fileResult.language}
-                    </Typography>
-                    {fileResult.findings.map((finding) => (
-                      <Paper key={finding.id} sx={{ p: 2, mb: 1, borderRadius: 1, bgcolor: '#13233d', color: '#fff' }}>
-                        <Typography variant="subtitle2" sx={{ mb: 1 }} color="#fff">{finding.title}</Typography>
-                        <Box display="flex" gap={1} flexWrap="wrap">
-                          <Chip label={`Severity: ${finding.severity}`} size="small" color="primary" />
-                          <Chip label={`Category: ${finding.category}`} size="small" />
-                          {finding.line_number && <Chip label={`Line ${finding.line_number}`} size="small" />}
-                          {finding.source && (
-                            <Chip
-                              label={finding.source === 'ml' ? 'ML detected' : finding.source === 'pattern' ? 'Rule-based' : finding.source}
-                              size="small"
-                              variant="outlined"
-                            />
-                          )}
-                        </Box>
-                      </Paper>
-                    ))}
-                  </Box>
-                ))
-              ) : (
-                <Alert severity="success">No code-level findings were found in this repository scan.</Alert>
-              )}
-            </CardContent>
-          </Card>
-        )}
-      </TabPanel>
-
-      {/* Error Display */}
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </Alert>
-      )}
-
-      {scanId && results.length === 0 && !loading && (
-        <Card sx={{ mb: 3, border: '1px solid', borderColor: 'success.light' }}>
-          <CardContent>
-            <Alert severity="success" sx={{ mb: 1 }}>
-              No vulnerabilities found. Your code passed all security checks.
-            </Alert>
-            <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
-              Scan ID: {scanId}
-            </Typography>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Results Display */}
-      {results.length > 0 && (
-        <Card sx={{ bgcolor: '#0e1727', color: '#fff' }}>
-          <CardContent sx={{ color: '#fff' }}>
-            {/* Summary Cards */}
-            <Box display="flex" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+        {/* ------------------------------------------------- results */}
+        {result && (
+          <Box sx={{ mt: 5 }}>
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              flexWrap="wrap"
+              useFlexGap
+              sx={{ mb: 2 }}
+            >
               <Box>
-                <Typography variant="h6" sx={{ color: 'text.primary' }}>
-                  Scan Results ({results.length} findings)
+                <Typography variant="h3" sx={{ mb: 0.4 }}>
+                  {/*
+                    A file that does not parse yields zero findings, and "No
+                    findings" reads as a pass. It is the opposite: nothing was
+                    examined. The two states must never share a headline.
+                  */}
+                  {notAnalysed
+                    ? 'Not analysed'
+                    : findings.length === 0
+                      ? 'No findings'
+                      : `${findings.length} finding${findings.length === 1 ? '' : 's'}`}
                 </Typography>
-                {scanId && <Typography variant="caption" sx={{ color: '#cbd5e1', fontFamily: 'monospace' }}>Scan ID: {scanId}</Typography>}
+                <Typography variant="body2" sx={{ color: 'text.disabled' }}>
+                  {repoSummary ??
+                    [
+                      result.file_path,
+                      result.lines_scanned ? `${result.lines_scanned} lines` : null,
+                      result.scan_time_ms ? `${Math.round(result.scan_time_ms)}ms` : null,
+                    ].filter(Boolean).join(' · ')}
+                </Typography>
               </Box>
-              <Box display="flex" gap={1}>
-                <Chip label={`${scanTime.toFixed(0)}ms`} size="small" color="primary" variant="outlined" />
-                <Chip label={`${linesScanned} lines`} size="small" variant="outlined" />
-                <IconButton size="small" onClick={exportResults} color="primary">
-                  <DownloadIcon />
-                </IconButton>
-              </Box>
-            </Box>
+              <Stack direction="row" spacing={0.75}>
+                {['critical', 'high', 'medium', 'low'].filter(s => counts[s]).map(s => (
+                  <Chip key={s} size="small" variant="outlined" label={`${counts[s]} ${s}`} />
+                ))}
+              </Stack>
+            </Stack>
 
-            {/* Severity Summary */}
-            <Box display="flex" gap={2} flexWrap="wrap" sx={{ mb: 3 }}>
-              <Paper sx={{ p: 2, minWidth: 80, textAlign: 'center', bgcolor: '#13233d', color: '#fff' }}>
-                <Typography variant="h4" color="#fca5a5">
-                  {getSeverityCount('critical')}
+            {notAnalysed ? (
+              <Alert severity="warning" icon={<WarningAmberRoundedIcon />}>
+                <AlertTitle sx={{ fontWeight: 680 }}>
+                  This file could not be parsed, so it was not analysed
+                </AlertTitle>
+                <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }}>
+                  The analyser works on the parse tree. With no tree there is nothing to
+                  follow, so zero findings here means zero code examined — not a clean
+                  file. Fix the syntax and scan again.
                 </Typography>
-                <Typography variant="caption" color="text.primary">Critical</Typography>
-              </Paper>
-              <Paper sx={{ p: 2, minWidth: 80, textAlign: 'center', bgcolor: '#13233d', color: '#fff' }}>
-                <Typography variant="h4" color="#fcd34d">
-                  {getSeverityCount('high')}
-                </Typography>
-                <Typography variant="caption" color="text.primary">High</Typography>
-              </Paper>
-              <Paper sx={{ p: 2, minWidth: 80, textAlign: 'center', bgcolor: '#13233d', color: '#fff' }}>
-                <Typography variant="h4" color="#93c5fd">
-                  {getSeverityCount('medium')}
-                </Typography>
-                <Typography variant="caption" color="text.primary">Medium</Typography>
-              </Paper>
-              <Paper sx={{ p: 2, minWidth: 80, textAlign: 'center', bgcolor: '#13233d', color: '#fff' }}>
-                <Typography variant="h4" color="#86efac">
-                  {getSeverityCount('low')}
-                </Typography>
-                <Typography variant="caption" color="text.primary">Low</Typography>
-              </Paper>
-            </Box>
-
-            <Divider sx={{ mb: 2 }} />
-
-            {/* Findings List */}
-            {results.map((finding, index) => (
-              <Box 
-                key={index}
-                sx={{ 
-                  p: 2, 
-                  mb: 2, 
-                  borderRadius: 2,
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  backgroundColor: '#13233d',
-                  color: '#fff'
-                }}
-              >
-                <Box display="flex" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-                  <Typography variant="subtitle1" fontWeight={600} color="text.primary">
-                    {finding.title}
-                  </Typography>
-                  <Chip 
-                    label={finding.severity} 
-                    color={getSeverityColor(finding.severity) as any}
-                    size="small"
-                  />
-                </Box>
-
-                <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 1 }}>
-                  <Chip label={`Finding ID: ${finding.id}`} size="small" variant="outlined" sx={{ color: '#cbd5e1', borderColor: '#64748b', fontFamily: 'monospace' }} />
-                  {getAttackFingerprint(finding.id) && <Chip label={`Fingerprint ID: ${getAttackFingerprint(finding.id)?.fingerprint_id}`} size="small" variant="outlined" sx={{ color: '#fed7aa', borderColor: '#fb923c', fontFamily: 'monospace' }} />}
-                </Box>
-                
-                <Typography variant="body2" color="text.primary" sx={{ mb: 1 }}>
-                  {finding.description}
-                </Typography>
-
-                {/* Code Snippet Display */}
-                {finding.code_snippet && (
+                {result.error && (
                   <Box
                     sx={{
-                      p: 1.5,
-                      mt: 1,
-                      mb: 1,
-                      borderRadius: 1,
-                      bgcolor: 'grey.900',
-                      fontFamily: 'monospace',
-                      fontSize: '0.75rem',
-                      overflow: 'auto'
+                      p: 1.25,
+                      borderRadius: `${RADIUS.md}px`,
+                      border: `1px solid ${LINE.base}`,
+                      fontFamily: MONO_STACK,
+                      fontSize: '0.78rem',
                     }}
                   >
-                    <Typography 
-                      component="pre" 
-                      sx={{ 
-                        color: 'grey.300', 
-                        fontFamily: 'monospace',
-                        fontSize: '0.75rem',
-                        whiteSpace: 'pre-wrap',
-                        m: 0
-                      }}
-                    >
-                      {finding.code_snippet}
-                    </Typography>
+                    {result.error}
                   </Box>
                 )}
-                
-                <Box display="flex" gap={2} flexWrap="wrap">
-                  <Chip label={`Line ${finding.line_number}`} size="small" variant="outlined" />
-                  <Chip label={finding.cwe_id || 'N/A'} size="small" variant="outlined" />
-                  <Chip label={finding.category} size="small" variant="outlined" />
-                  {typeof finding.confidence === 'number' && (
-                    <Chip label={`${Math.round(finding.confidence * 100)}% confidence`} size="small" variant="outlined" />
-                  )}
-                  {finding.source && (
-                    <Chip
-                      label={finding.source === 'ml' ? 'ML detected' : finding.source === 'pattern' ? 'Rule-based' : finding.source}
-                      size="small"
-                      variant="outlined"
-                      color={finding.source === 'ml' ? 'primary' : 'default'}
-                    />
-                  )}
-                </Box>
-
-                {finding.remediation && (
-                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#f0fdf4', color: '#14532d', border: '1px solid', borderColor: 'success.light' }}>
-                    <Typography variant="subtitle2" color="success.dark" gutterBottom>
-                      Recommended Remediation
-                    </Typography>
-                    <Typography component="pre" sx={{ m: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.8rem', color: '#14532d' }}>
-                      {finding.remediation}
-                    </Typography>
-                  </Paper>
-                )}
-
-                {getSuggestion(finding.id) && (
-                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#eff6ff', color: '#172554', border: '1px solid', borderColor: 'primary.light' }}>
-                    <Typography variant="subtitle2" color="primary.dark" gutterBottom>
-                      Fix Suggestion: {getSuggestion(finding.id)?.title}
-                    </Typography>
-                    <Typography variant="body2" sx={{ mb: 1, color: '#172554' }}>
-                      {getSuggestion(finding.id)?.explanation}
-                    </Typography>
-                    <Typography component="pre" sx={{ m: 0, p: 1.5, borderRadius: 1, bgcolor: 'grey.900', color: '#f8fafc', whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.75rem', overflow: 'auto' }}>
-                      {getSuggestion(finding.id)?.fixed_code}
-                    </Typography>
-                  </Paper>
-                )}
-
-                {getGeneratedTest(finding.id) && (
-                  <Paper sx={{ p: 2, mt: 2, bgcolor: 'background.default' }}>
-                    <Typography variant="subtitle2" gutterBottom>
-                      Generated Security Test: {getGeneratedTest(finding.id)?.name}
-                    </Typography>
-                    <Typography component="pre" sx={{ m: 0, p: 1.5, borderRadius: 1, bgcolor: 'grey.900', color: 'grey.200', whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.75rem', overflow: 'auto', maxHeight: 260 }}>
-                      {getGeneratedTest(finding.id)?.test_code}
-                    </Typography>
-                  </Paper>
-                )}
-
-                {getAttackFingerprint(finding.id) && (
-                  <Paper sx={{ p: 2, mt: 2, bgcolor: '#fff7ed', color: '#431407', border: '1px solid', borderColor: 'warning.light' }}>
-                    <Box display="flex" justifyContent="space-between" gap={2} flexWrap="wrap" sx={{ mb: 1 }}>
-                      <Box>
-                        <Typography variant="subtitle2" color="warning.dark">
-                          Attack fingerprint: {getAttackFingerprint(finding.id)?.attack_type.replace(/_/g, ' ')}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: '#7c2d12', fontFamily: 'monospace' }}>
-                          ID: {getAttackFingerprint(finding.id)?.fingerprint_id}
-                        </Typography>
-                      </Box>
-                      <Chip label={`${Math.round((getAttackFingerprint(finding.id)?.confidence || 0) * 100)}% confidence`} size="small" color="warning" />
-                    </Box>
-                    <Typography variant="body2" sx={{ mb: 1, color: '#431407' }}>
-                      {getAttackFingerprint(finding.id)?.expected_safe_behavior}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: '#7c2d12' }}>Malicious verification inputs</Typography>
-                    <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 1 }}>
-                      {getAttackFingerprint(finding.id)?.malicious_inputs.map(input => <Chip key={input} label={input} size="small" color="error" variant="outlined" />)}
-                    </Box>
-                    <Typography variant="caption" sx={{ color: '#7c2d12' }}>Benign behaviour controls</Typography>
-                    <Box display="flex" gap={1} flexWrap="wrap">
-                      {getAttackFingerprint(finding.id)?.benign_inputs.map(input => <Chip key={input} label={input} size="small" color="success" variant="outlined" />)}
-                    </Box>
-                  </Paper>
-                )}
-
-                {finding.references && finding.references.length > 0 && (
-                  <Box sx={{ mt: 2 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      References: {finding.references.join(', ')}
-                    </Typography>
-                  </Box>
-                )}
-              </Box>
-            ))}
-
-            {results.length === 0 && !loading && (
-              <Alert severity="success">
-                No vulnerabilities found! Your code passes all security checks.
               </Alert>
+            ) : findings.length === 0 ? (
+              <Box
+                sx={{
+                  p: 5,
+                  textAlign: 'center',
+                  borderRadius: `${RADIUS.lg}px`,
+                  border: `1px solid ${LINE.base}`,
+                  backgroundImage: WASH.card,
+                }}
+              >
+                <Typography sx={{ fontWeight: 640, mb: 0.75 }}>
+                  Nothing reported in this file
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 480, mx: 'auto' }}>
+                  No untrusted value reached a dangerous call. That is a statement about
+                  the flows this analyser models in the code it was given — it is not a
+                  guarantee that the file is free of vulnerabilities.
+                </Typography>
+              </Box>
+            ) : (
+              <motion.div initial="initial" animate="animate" variants={listVariants}>
+                <Stack spacing={1.25}>
+                  {findings.map((finding, index) => (
+                    <motion.div key={`${finding.id}-${index}`} variants={itemVariants}>
+                      <FindingCard
+                        finding={finding}
+                        fix={fixes[finding.id]}
+                        defaultOpen={findings.length === 1}
+                      />
+                    </motion.div>
+                  ))}
+                </Stack>
+              </motion.div>
             )}
-          </CardContent>
-        </Card>
-      )}
-    </Box>
+          </Box>
+        )}
+      </Box>
+    </motion.div>
   )
 }

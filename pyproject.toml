@@ -65,6 +65,13 @@ ml = [
     "bitsandbytes>=0.41.0",
     "peft>=0.7.0",
 ]
+# The Claude-backed triage, discovery and repair passes. Deliberately an
+# extra, not a dependency: `--mode engine` is the default and must keep
+# working with no network, no credential and no SDK. The test suite covers
+# the model layer without this installed, by replacing the transport.
+agent = [
+    "anthropic>=0.49.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/securecode-ai/securecode-ai"

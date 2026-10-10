@@ -16,3 +16,7 @@ black>=24.0.0
 # dev extras
 python-dotenv>=1.0.0
 
+
+# Optional: the Claude-backed triage/discovery/repair passes (--mode hybrid,
+# --mode llm, --repair). The default --mode engine needs none of this.
+# pip install anthropic

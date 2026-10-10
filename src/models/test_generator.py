@@ -1,25 +1,98 @@
-"""Security Test Generator Module
+"""Security regression test generation.
 
-Generates unit tests for detected vulnerabilities.
+Turns a taint-engine finding into a test that **fails while the vulnerability
+is present and passes once it is closed**. That property is the whole point: a
+generated test that cannot fail carries no information.
+
+Design notes, because the previous implementation got each of these wrong:
+
+* **The test asserts closure, not runtime behaviour.** We know the flow the
+  engine found -- its rule, CWE, sink callee and tainted argument position --
+  so we can re-run the engine over the file and assert that *this* flow is no
+  longer reported. That is mechanically checkable and needs nothing from the
+  developer. What we cannot know is how to construct the enclosing object and
+  drive the sink at runtime, so we do not pretend to: a payload-driving test
+  is emitted only as an explicitly skipped scaffold naming what a human must
+  supply.
+* **Nothing undefined is ever referenced.** The old templates called
+  ``module.Class().method(...)`` and asserted ``SQLInjectionError`` -- a
+  module, class, method and exception that exist nowhere in the project, so
+  every generated test raised ``NameError`` before asserting anything.
+* **No test asserts a property of the standard library.** The old XSS template
+  called ``html.escape`` on a literal and asserted the result was escaped,
+  which passes whether or not the application is vulnerable.
+* **No regexes.** The old "secret scanning" template embedded four regexes and
+  pointed them at a hardcoded placeholder path inside
+  ``except FileNotFoundError: pass``, so it scanned nothing and always passed.
+  Credential detection belongs in :mod:`src.analysis.secrets`, which works
+  from the parse tree.
+
+The generated tests are pytest modules regardless of the scanned file's
+language, because the analyser is Python: a finding in a ``.js`` file is still
+checked by calling the Python engine on that file.
 """
 
+from __future__ import annotations
+
+import ast
 import logging
-import json
-from typing import Optional
+import os
+import shutil
+import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Optional
 
 from src.models.vulnerability_detector import (
-    VulnerabilityFinding, 
-    VulnerabilityCategory
+    VulnerabilityCategory,
+    VulnerabilityFinding,
 )
 
 logger = logging.getLogger(__name__)
 
 
+#: Attack strings per CWE, used as test data and in the scaffold's docstring.
+#: Data, not detection logic -- these are never matched against source text.
+PAYLOADS: dict[str, list[str]] = {
+    "CWE-89": ["' OR '1'='1", "'; DROP TABLE users; --", "1 UNION SELECT NULL"],
+    "CWE-78": ["; id", "$(id)", "| cat /etc/passwd", "&& whoami"],
+    "CWE-79": [
+        "<script>alert(1)</script>",
+        "<img src=x onerror=alert(1)>",
+        "javascript:alert(1)",
+    ],
+    "CWE-22": ["../../etc/passwd", "..\\\\..\\\\windows\\\\win.ini", "/etc/shadow"],
+    "CWE-95": ["__import__('os').system('id')", "1+1 and __import__('sys')"],
+    "CWE-502": ["!!python/object/apply:os.system ['id']"],
+    "CWE-918": ["http://169.254.169.254/latest/meta-data/", "http://localhost:22"],
+    "CWE-601": ["//evil.example", "https://evil.example/login"],
+}
+
+#: Fallback payloads by OWASP category, for findings with no CWE recorded.
+CATEGORY_PAYLOADS: dict[VulnerabilityCategory, str] = {
+    VulnerabilityCategory.INJECTION: "CWE-89",
+    VulnerabilityCategory.XSS: "CWE-79",
+    VulnerabilityCategory.DESERIALIZATION: "CWE-502",
+}
+
+
+def payloads_for(finding: VulnerabilityFinding) -> list[str]:
+    """Attack strings appropriate to this finding, or an empty list."""
+    if finding.cwe_id and finding.cwe_id in PAYLOADS:
+        return PAYLOADS[finding.cwe_id]
+    mapped = CATEGORY_PAYLOADS.get(finding.category)
+    return PAYLOADS.get(mapped, []) if mapped else []
+
+
 @dataclass
 class GeneratedTest:
-    """Represents a generated security test."""
+    """A generated security test.
+
+    ``runnable`` records whether the test can assert anything on its own. A
+    test generated without a target file path is a skipped scaffold, and
+    saying so here keeps a caller from reporting it as coverage.
+    """
+
     id: str
     name: str
     description: str
@@ -29,471 +102,297 @@ class GeneratedTest:
     created_at: datetime = field(default_factory=datetime.now)
     passes: Optional[bool] = None
     error_message: Optional[str] = None
+    kind: str = "closure"
+    runnable: bool = True
+    skip_reason: str = ""
+
+
+def _identifier(text: str, fallback: str = "finding") -> str:
+    """A safe Python identifier fragment built from ``text``."""
+    kept = [character if character.isalnum() else "_" for character in text.lower()]
+    cleaned = "".join(kept).strip("_")
+    while "__" in cleaned:
+        cleaned = cleaned.replace("__", "_")
+    if not cleaned or cleaned[0].isdigit():
+        cleaned = f"{fallback}_{cleaned}" if cleaned else fallback
+    return cleaned
+
+
+def _relative(file_path: Optional[str]) -> Optional[str]:
+    """A repo-relative POSIX path, so the generated test is portable."""
+    if file_path is None:
+        return None
+    path = file_path.replace("\\", "/")
+    if os.path.isabs(path):
+        try:
+            path = os.path.relpath(path, os.getcwd()).replace("\\", "/")
+        except ValueError:  # different drive on Windows
+            return path
+    return path.lstrip("./") or path
 
 
 class SecurityTestGenerator:
-    """Generates security tests for detected vulnerabilities."""
-    
-    # Test templates for different vulnerability types
-    TEST_TEMPLATES = {
-        VulnerabilityCategory.INJECTION: {
-            "python": '''import unittest
-from unittest.mock import patch, MagicMock
-import sys
+    """Generates one security regression test per finding."""
 
-class {class_name}(unittest.TestCase):
-    """Security test for {vuln_type} vulnerability."""
-    
-    def setUp(self):
-        self.target = {target_module}.{target_class}()
-    
-    def test_{test_name}_should_reject_malicious_input(self):
-        """Test that malicious {vuln_type} input is rejected."""
-        malicious_inputs = [
-            {malicious_inputs}
-        ]
-        
-        for malicious_input in malicious_inputs:
-            with self.assertRaises({expected_exception}):
-                self.target.{target_method}(malicious_input)
-    
-    def test_{test_name}_should_accept_valid_input(self):
-        """Test that valid input is accepted."""
-        valid_inputs = [
-            {valid_inputs}
-        ]
-        
-        for valid_input in valid_inputs:
-            result = self.target.{target_method}(valid_input)
-            self.assertIsNotNone(result)
-
-
-if __name__ == "__main__":
-    unittest.main()
-''',
-            "javascript": '''const assert = require("assert");
-
-describe("{class_name}", function() {{
-    describe("{test_name}", function() {{
-        it("should reject malicious input", function() {{
-            const maliciousInputs = {malicious_inputs};
-            for (const input of maliciousInputs) {{
-                assert.throws(() => {{
-                    target.{target_method}(input);
-                }}, /{expected_exception}/);
-            }}
-        }});
-        
-        it("should accept valid input", function() {{
-            const validInputs = {valid_inputs};
-            for (const input of validInputs) {{
-                const result = target.{target_method}(input);
-                assert(result !== null, "Should return a result");
-            }}
-        }});
-    }});
-}});
-'''
-        },
-        VulnerabilityCategory.XSS: {
-            "python": '''import unittest
-import html
-
-class {class_name}(unittest.TestCase):
-    """Security test for XSS vulnerability."""
-    
-    def test_{test_name}_should_sanitize_html(self):
-        """Test that HTML is properly sanitized."""
-        malicious_inputs = [
-            "<script>alert('xss')</script>",
-            "<img src=x onerror=alert(1)>",
-            "javascript:alert(1)",
-        ]
-        
-        for input in malicious_inputs:
-            sanitized = html.escape(input)
-            self.assertNotIn("<script>", sanitized)
-            self.assertNotIn("javascript:", sanitized.lower())
-    
-    def test_{test_name}_should_allow_safe_html(self):
-        """Test that safe HTML is allowed."""
-        safe_inputs = [
-            "<b>bold</b>",
-            "<i>italic</i>",
-            "<p>paragraph</p>",
-        ]
-        
-        for input in safe_inputs:
-            # Safe HTML should be preserved after sanitization
-            sanitized = html.escape(input)
-            self.assertIn(input, sanitized)
-''',
-            "javascript": '''const assert = require("assert");
-
-describe("{class_name}", function() {{
-    describe("XSS sanitization", function() {{
-        it("should sanitize malicious HTML", function() {{
-            const maliciousInputs = [
-                "<script>alert('xss')</script>",
-                "<img src=x onerror=alert(1)>",
-                "javascript:alert(1)"
-            ];
-            
-            for (const input of maliciousInputs) {{
-                const sanitized = sanitize(input);
-                assert(!sanitized.includes("<script>"), "Should remove script tags");
-                assert(!sanitized.toLowerCase().includes("javascript:"), "Should remove javascript:");
-            }}
-        }});
-    }});
-}});
-'''
-        },
-        VulnerabilityCategory.SENSITIVE_DATA: {
-            "python": '''import unittest
-import os
-import json
-
-class {class_name}(unittest.TestCase):
-    """Security test for hardcoded secrets."""
-    
-    def test_{test_name}_should_not_hardcode_secrets(self):
-        """Test that secrets are not hardcoded."""
-        # Scan source files for hardcoded secrets
-        secret_patterns = [
-            r"password\s*=\s*['\"](?!None|false)",
-            r"api[_-]?key\s*=\s*['\"]",
-            r"secret\s*=\s*['\"]",
-            r"token\s*=\s*['\"][a-zA-Z0-9_-]{20,}",
-        ]
-        
-        import re
-        source_files = ["src/module.py"]  # Add source files to scan
-        
-        for file_path in source_files:
-            try:
-                with open(file_path, "r") as f:
-                    content = f.read()
-                    
-                for pattern in secret_patterns:
-                    matches = re.findall(pattern, content, re.IGNORECASE)
-                    self.assertEqual(
-                        len(matches), 0,
-                        f"Found hardcoded secret in {{file_path}}: {{matches}}"
-                    )
-            except FileNotFoundError:
-                pass
-    
-    def test_{test_name}_should_use_environment_variables(self):
-        """Test that environment variables are used for secrets."""
-        required_env_vars = ["API_KEY", "SECRET_KEY", "DATABASE_PASSWORD"]
-        
-        for var in required_env_vars:
-            value = os.environ.get(var)
-            self.assertIsNotNone(
-                value,
-                f"Environment variable {{var}} should be set"
-            )
-            self.assertGreater(
-                len(value), 0,
-                f"Environment variable {{var}} should not be empty"
-            )
-''',
-            "javascript": '''const assert = require("assert");
-const dotenv = require("dotenv");
-
-describe("{class_name}", function() {{
-    describe("Secret management", function() {{
-        it("should not hardcode secrets in source", function() {{
-            const fs = require("fs");
-            const sourceFiles = ["src/module.js"];
-            
-            for (const file of sourceFiles) {{
-                try {{
-                    const content = fs.readFileSync(file, "utf8");
-                    const secretPatterns = [
-                        /password\s*=\s*["'][^"']+["']/i,
-                        /api[_-]?key\s*=\s*["'][^"']+["']/i,
-                        /secret\s*=\s*["'][^"']+["']/i
-                    ];
-                    
-                    for (const pattern of secretPatterns) {{
-                        const matches = content.match(pattern);
-                        assert(!matches, `Found hardcoded secret in ${{file}}`);
-                    }}
-                }} catch (e) {{
-                    // File may not exist
-                }}
-            }}
-        }});
-    }});
-}});
-'''
-        },
-        VulnerabilityCategory.DESERIALIZATION: {
-            "python": '''import unittest
-import yaml
-
-class {class_name}(unittest.TestCase):
-    """Security test for insecure deserialization."""
-    
-    def test_{test_name}_should_use_safe_loader(self):
-        """Test that yaml.safe_load is used instead of yaml.load."""
-        import ast
-        import inspect
-        
-        source_files = ["src/module.py"]  # Add source files to scan
-        
-        for file_path in source_files:
-            try:
-                with open(file_path, "r") as f:
-                    tree = ast.parse(f.read())
-                
-                # Check for unsafe yaml.load calls
-                for node in ast.walk(tree):
-                    if isinstance(node, ast.Call):
-                        if isinstance(node.func, ast.Attribute):
-                            if (node.func.attr == "load" and 
-                                hasattr(node.func.value, "id") and 
-                                node.func.value.id == "yaml"):
-                                # Check if SafeLoader is used
-                                if not any(
-                                    arg.id == "SafeLoader" 
-                                    for arg in node.args 
-                                    if isinstance(arg, ast.Name)
-                                ):
-                                    self.fail(
-                                        f"Found unsafe yaml.load in {file_path}. "
-                                        "Use yaml.safe_load or yaml.load(data, Loader=yaml.SafeLoader)"
-                                    )
-            except FileNotFoundError:
-                pass
-    
-    def test_{test_name}_should_reject_untrusted_yaml(self):
-        """Test that untrusted YAML is properly validated."""
-        malicious_yaml = """
-!!python/object/apply:os.system
-args: ['echo hacked']
-"""
-        
-        with self.assertRaises(yaml.YAMLError):
-            yaml.unsafe_load(malicious_yaml)
-''',
-            "javascript": '''const assert = require("assert");
-
-describe("{class_name}", function() {{
-    describe("Deserialization security", function() {{
-        it("should use safe JSON parsing", function() {{
-            const maliciousInput = '{{"__proto__": {{"evil": true}}}}';
-            
-            try {{
-                const parsed = JSON.parse(maliciousInput);
-                // Should not execute arbitrary code
-                assert(parsed !== null);
-            }} catch (e) {{
-                // Good - rejected invalid input
-            }}
-        }});
-    }});
-}});
-'''
-        },
-    }
-    
-    def __init__(self):
-        self.templates = self.TEST_TEMPLATES
-    
     async def generate_tests(
         self,
         findings: list[VulnerabilityFinding],
-        language: str = "python"
+        language: str = "python",
+        file_path: Optional[str] = None,
     ) -> list[GeneratedTest]:
-        """Generate security tests for detected vulnerabilities."""
+        """One test per finding.
+
+        ``file_path`` is the file the findings came from. Without it a closure
+        test has nothing to re-scan, so the generated tests are skipped
+        scaffolds that say so rather than silently passing.
+        """
         tests = []
-        
         for finding in findings:
-            test = await self._generate_test(finding, language)
-            if test:
+            test = await self._generate_test(finding, language, file_path)
+            if test is not None:
                 tests.append(test)
-        
         return tests
-    
+
     async def _generate_test(
         self,
         finding: VulnerabilityFinding,
-        language: str
-    ) -> Optional[GeneratedTest]:
-        """Generate a test for a single vulnerability."""
-        template = self._get_template(finding.category, language)
-        
-        if not template:
-            logger.warning(f"No template for category {finding.category}")
-            return None
-        
-        # Generate test code from template
-        test_code = self._fill_template(template, finding, language)
-        
-        return GeneratedTest(
+        language: str,
+        file_path: Optional[str],
+    ) -> GeneratedTest:
+        slug = _identifier(
+            f"{finding.cwe_id or finding.category.value}_"
+            f"{finding.sink_callee or finding.category.value}_{finding.line_number}"
+        )
+        code = self._render(finding, language, _relative(file_path), slug)
+        test = GeneratedTest(
             id=f"test_{finding.id}",
-            name=f"test_{finding.category.value}_{finding.line_number}",
-            description=f"Security test for {finding.title}",
-            test_code=test_code,
+            name=f"test_{slug}",
+            description=(
+                f"Regression test for {finding.title} "
+                f"({finding.cwe_id or finding.category.value}) at line "
+                f"{finding.line_number}"
+            ),
+            test_code=code,
             vulnerability_id=finding.id,
-            language=language
+            language=language,
+            runnable=file_path is not None,
+            skip_reason="" if file_path else "no target file path supplied",
         )
-    
-    def _get_template(
+        valid, error = await self.validate_test(test)
+        test.passes = None
+        test.error_message = None if valid else error
+        if not valid:
+            # A generated test that does not parse is a defect in this
+            # generator, so it is logged rather than quietly returned.
+            logger.error("generated test %s is not valid Python: %s", test.name, error)
+        return test
+
+    # ----------------------------------------------------------------
+    # Rendering
+    # ----------------------------------------------------------------
+
+    def _render(
         self,
-        category: VulnerabilityCategory,
-        language: str
-    ) -> Optional[str]:
-        """Get test template for vulnerability category."""
-        category_templates = self.templates.get(category, {})
-        return category_templates.get(language)
-    
-    def _fill_template(
-        self,
-        template: str,
         finding: VulnerabilityFinding,
-        language: str
+        language: str,
+        file_path: Optional[str],
+        slug: str,
     ) -> str:
-        """Fill template with vulnerability details."""
-        malicious_inputs = self._format_input_list(
-            self._get_malicious_inputs(finding.category), language
-        )
-        valid_inputs = self._format_input_list(
-            self._get_valid_inputs(finding.category), language
-        )
+        if file_path is None:
+            return self._render_scaffold(finding, slug)
+        return self._render_closure(finding, language, file_path, slug)
 
-        replacements = {
-            "{class_name}": f"Test{finding.category.value.title().replace('_', '')}",
-            "{test_name}": f"{finding.category.value}_{finding.line_number}",
-            "{vuln_type}": finding.category.value,
-            "{target_module}": "module",
-            "{target_class}": "Class",
-            "{target_method}": "method",
-            "{malicious_inputs}": malicious_inputs,
-            "{valid_inputs}": valid_inputs,
-            "{expected_exception}": self._get_expected_exception(finding.category),
-        }
-        
-        result = template
-        for placeholder, value in replacements.items():
-            result = result.replace(placeholder, value)
-        
-        return result
-
-    def _format_input_list(self, values: list[str], language: str) -> str:
-        """Format a list of inputs as code literals for templates."""
-        if not values:
-            return ""
-
-        if language == "javascript":
-            return json.dumps(values)
-
-        # Python templates expect one item per line inside list brackets.
-        return ",\n            ".join(repr(value) for value in values)
-    
-    def _get_malicious_inputs(self, category: VulnerabilityCategory) -> list[str]:
-        """Get malicious inputs for testing."""
-        inputs_map = {
-            VulnerabilityCategory.INJECTION: [
-                "'; DROP TABLE users; --",
-                "' OR '1'='1",
-                "1; DELETE FROM users",
-            ],
-            VulnerabilityCategory.XSS: [
-                "<script>alert('xss')</script>",
-                "<img src=x onerror=alert(1)>",
-                "javascript:alert(1)",
-            ],
-            VulnerabilityCategory.SENSITIVE_DATA: [
-                "sk-1234567890abcdef",
-                "password123",
-            ],
-            VulnerabilityCategory.DESERIALIZATION: [
-                '!!python/object/apply:os.system ["echo hacked"]',
-            ],
-        }
-        return inputs_map.get(category, [])
-    
-    def _get_valid_inputs(self, category: VulnerabilityCategory) -> list[str]:
-        """Get valid inputs for testing."""
-        inputs_map = {
-            VulnerabilityCategory.INJECTION: [
-                "user123",
-                "123",
-            ],
-            VulnerabilityCategory.XSS: [
-                "<b>bold</b>",
-                "plain text",
-            ],
-            VulnerabilityCategory.SENSITIVE_DATA: [
-                "os.environ.get('API_KEY')",
-            ],
-            VulnerabilityCategory.DESERIALIZATION: [
-                '{"key": "value"}',
-            ],
-        }
-        return inputs_map.get(category, [])
-    
-    def _get_expected_exception(self, category: VulnerabilityCategory) -> str:
-        """Get expected exception for vulnerability category."""
-        exceptions_map = {
-            VulnerabilityCategory.INJECTION: "SQLInjectionError",
-            VulnerabilityCategory.XSS: "XSSError",
-            VulnerabilityCategory.SENSITIVE_DATA: "SecretFoundError",
-            VulnerabilityCategory.DESERIALIZATION: "DeserializationError",
-        }
-        return exceptions_map.get(category, "SecurityError")
-    
-    async def validate_test(
+    def _render_closure(
         self,
-        test: GeneratedTest
-    ) -> tuple[bool, Optional[str]]:
-        """Validate that a generated test is syntactically correct."""
+        finding: VulnerabilityFinding,
+        language: str,
+        file_path: str,
+        slug: str,
+    ) -> str:
+        """A test that re-scans the file and asserts this flow is gone."""
+        payload_block = "\n".join(
+            f"    {payload!r}," for payload in payloads_for(finding)
+        )
+        # Match on the facts that survive a cosmetic edit. Line numbers are
+        # deliberately excluded: a blank line above the sink would otherwise
+        # make this test pass without anything being fixed.
+        predicates = [f'finding.cwe == {(finding.cwe_id or "")!r}']
+        if finding.sink_callee:
+            predicates.append(f"finding.sink_callee == {finding.sink_callee!r}")
+        if finding.sink_arg_index is not None:
+            predicates.append(
+                f"finding.sink_arg_index == {finding.sink_arg_index!r}"
+            )
+        if finding.rule_id:
+            predicates.append(f"finding.rule_id == {finding.rule_id!r}")
+        condition = "\n            and ".join(predicates)
+
+        scaffold = self._payload_scaffold(finding, slug)
+        return f'''"""Security regression test for {finding.title}.
+
+Generated by SecurityTestGenerator from a taint-engine finding:
+
+    rule        {finding.rule_id or "(unrecorded)"}
+    cwe         {finding.cwe_id or "(unrecorded)"}
+    source      {finding.source_symbol or "(unrecorded)"} at line {finding.source_line or "?"}
+    sink        {finding.sink_callee or "(unrecorded)"} argument {finding.sink_arg_index if finding.sink_arg_index is not None else "?"} at line {finding.sink_line or finding.line_number}
+    function    {finding.function_name or "(module scope)"}
+
+This test FAILS while the flow is reachable and PASSES once it is closed. It
+matches on rule, CWE, sink callee and argument position -- never on line
+number -- so moving the code does not make it pass.
+"""
+
+import pathlib
+
+import pytest
+
+from src.analysis.engine import scan_file
+
+
+def _repo_root() -> pathlib.Path:
+    """Locate the project root by marker, not by counting directories.
+
+    The generated test may be saved anywhere, so a fixed ``parents[n]`` walk
+    would break as soon as it moved.
+    """
+    here = pathlib.Path(__file__).resolve()
+    for parent in (here, *here.parents):
+        if (parent / "pyproject.toml").exists():
+            return parent
+    return here.parent
+
+
+TARGET = _repo_root() / {file_path!r}
+
+#: Attack strings for this vulnerability class. Test data for the scaffold
+#: below; never matched against source text.
+PAYLOADS = [
+{payload_block}
+]
+
+
+def test_{slug}_flow_is_closed():
+    """The tainted flow this test was generated for is no longer reported."""
+    assert TARGET.exists(), f"target file not found: {{TARGET}}"
+
+    outcome = scan_file(str(TARGET))
+    assert outcome.error is None, f"scan failed: {{outcome.error}}"
+
+    offending = [
+        finding
+        for finding in outcome.findings
+        if finding.is_reported
+        and {condition}
+    ]
+
+    assert not offending, "unfixed flow still reported: " + "; ".join(
+        f"{{finding.source_symbol}} -> {{finding.sink_callee}}"
+        f" (line {{finding.sink.line}})"
+        for finding in offending
+    )
+
+
+{scaffold}
+'''
+
+    def _payload_scaffold(self, finding: VulnerabilityFinding, slug: str) -> str:
+        """An explicitly skipped runtime test naming what a human must supply.
+
+        Skipped, never vacuous. Driving the sink needs a call expression we
+        cannot infer -- the enclosing function's signature, how to build its
+        receiver, and what it does on rejection are all unknown here. Emitting
+        a passing test instead would be a false negative by construction.
+        """
+        target = finding.function_name or "(module scope)"
+        return f'''@pytest.mark.skip(
+    reason=(
+        "Needs one line from a human: how to call "
+        "{target} so the payload reaches "
+        "{finding.sink_callee or 'the sink'}. The generator knows the flow but not "
+        "the function's signature or how it signals rejection, so it will not "
+        "guess and report a green test."
+    )
+)
+def test_{slug}_rejects_payloads():
+    """Each PAYLOADS entry should be rejected or neutralised, not executed."""
+    for payload in PAYLOADS:
+        raise NotImplementedError(
+            f"call the vulnerable path with {{payload!r}} and assert it is "
+            "rejected, escaped or parameterised"
+        )'''
+
+    def _render_scaffold(self, finding: VulnerabilityFinding, slug: str) -> str:
+        """Used when no file path was supplied, so nothing can be re-scanned."""
+        payload_block = "\n".join(
+            f"    {payload!r}," for payload in payloads_for(finding)
+        )
+        return f'''"""Security regression test scaffold for {finding.title}.
+
+No target file path was supplied with this finding, so there is nothing for a
+closure test to re-scan. This module is therefore skipped rather than passing
+vacuously. Re-generate with the file path to get a test that can fail.
+
+    rule        {finding.rule_id or "(unrecorded)"}
+    cwe         {finding.cwe_id or "(unrecorded)"}
+    sink        {finding.sink_callee or "(unrecorded)"} at line {finding.line_number}
+"""
+
+import pytest
+
+PAYLOADS = [
+{payload_block}
+]
+
+
+@pytest.mark.skip(reason="no target file path was supplied with this finding")
+def test_{slug}_flow_is_closed():
+    """Cannot assert closure without knowing which file to scan."""
+    raise NotImplementedError("re-generate this test with the target file path")
+'''
+
+    # ----------------------------------------------------------------
+    # Validation
+    # ----------------------------------------------------------------
+
+    async def validate_test(self, test: GeneratedTest) -> tuple[bool, Optional[str]]:
+        """Does the generated test parse?
+
+        Generated tests are Python whatever the scanned language, so this
+        parses Python. It reports what it actually checked: parsing is not
+        evidence the test can run, and the previous implementation returned
+        ``True`` for code referencing undefined names.
+        """
         try:
-            # Try to parse the test code
-            import ast
             ast.parse(test.test_code)
             return True, None
-        except SyntaxError as e:
-            return False, str(e)
+        except SyntaxError as exc:
+            return False, f"{exc.msg} at line {exc.lineno}"
+
+    async def validate_javascript(
+        self, source: str
+    ) -> tuple[Optional[bool], Optional[str]]:
+        """Syntax-check JavaScript with ``node --check`` if node is present.
+
+        Returns ``(None, reason)`` when node is unavailable -- an unperformed
+        check is reported as unperformed, not as a pass.
+        """
+        node = shutil.which("node")
+        if node is None:
+            return None, "node not installed; JavaScript syntax not checked"
+        try:
+            completed = subprocess.run(
+                [node, "--check", "-"],
+                input=source,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return None, f"node --check failed to run: {exc}"
+        if completed.returncode == 0:
+            return True, None
+        return False, (completed.stderr or "").strip()[:400]
 
 
-# Example usage
-async def main():
-    from src.models.vulnerability_detector import VulnerabilityDetector
-    
-    # First detect vulnerabilities
-    detector = VulnerabilityDetector()
-    test_code = '''
-import os
-import subprocess
-import pickle
-
-def get_user(user_id):
-    query = f"SELECT * FROM users WHERE id = {user_id}"
-    return db.execute(query)
-
-def run_command(cmd):
-    os.system(cmd)
-
-API_KEY = "sk-1234567890abcdef"
-'''
-    
-    findings = await detector.detect(test_code, "python")
-    
-    # Then generate tests
-    generator = SecurityTestGenerator()
-    tests = await generator.generate_tests(findings, "python")
-    
-    print(f"Generated {len(tests)} security tests:")
-    for test in tests:
-        print(f"\n{test.name}")
-        print(test.test_code[:500] + "...")
-
-
-if __name__ == "__main__":
-    import asyncio
-    asyncio.run(main())
+__all__ = ["GeneratedTest", "SecurityTestGenerator", "PAYLOADS", "payloads_for"]

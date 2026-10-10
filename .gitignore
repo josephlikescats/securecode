@@ -54,3 +54,10 @@ Thumbs.db
 .dist/
 .vercel
 .env*
+
+# Local scan state (SQLite history) and the model response cache. Both can
+# contain source from whatever was scanned, so neither belongs in the repo.
+data/
+.securecode-cache/
+*.db-shm
+*.db-wal
