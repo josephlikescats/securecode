@@ -13,6 +13,7 @@ import time
 from typing import Iterable, Optional
 
 from src.analysis.engine import scan_file
+from src.analysis.program import scan_program
 from src.report.model import Finding, ScanReport
 
 
@@ -42,6 +43,7 @@ def run_scan(
     notes: Optional[list[str]] = None,
     command_line: str = "",
     tool_version: str = "0.1.0",
+    whole_program: bool = True,
 ) -> ScanReport:
     started = time.monotonic()
     report = ScanReport(
@@ -53,8 +55,24 @@ def run_scan(
         warnings=list(notes or []),
     )
 
-    for path in files:
-        outcome = scan_file(path, root)
+    paths = list(files)
+    if whole_program:
+        # One pass over the whole selection, so a value read in one module
+        # and used in another is a single finding with the path across both.
+        # Scanning file by file cannot see those at all.
+        program = scan_program(root, paths)
+        outcomes = program.outcomes
+        report.warnings.extend(program.notes())
+        report.cross_file_findings = program.cross_module_findings
+        report.modules_indexed = program.modules_indexed
+    else:
+        outcomes = [scan_file(path, root) for path in paths]
+
+    by_relative = {
+        os.path.relpath(path, root).replace("\\", "/"): path for path in paths
+    }
+
+    for outcome in outcomes:
         report.files_scanned += 1
         report.lines_scanned += outcome.lines
         if outcome.error:
@@ -64,11 +82,18 @@ def run_scan(
             if not taint.is_reported:
                 report.suppressed += 1
                 continue
+            # The sink is what a reviewer opens, and with whole-program
+            # analysis it is not always in the file being iterated: a flow
+            # found in a route lands in the data-access module it calls.
+            sink_file = taint.sink.file or outcome.file
             report.findings.append(
                 Finding(
                     taint=taint,
-                    file=outcome.file,
-                    snippet=_snippet(path, taint.sink.line),
+                    file=sink_file,
+                    snippet=_snippet(
+                        by_relative.get(sink_file, os.path.join(root, sink_file)),
+                        taint.sink.line,
+                    ),
                 )
             )
 

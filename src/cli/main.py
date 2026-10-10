@@ -104,6 +104,14 @@ def build_parser() -> argparse.ArgumentParser:
              "entry is covering more than one finding",
     )
     scan.add_argument(
+        "--no-whole-program", action="store_true",
+        help=(
+            "analyse each file on its own. Faster, and the only mode that "
+            "makes sense for a single file, but a flow whose source and sink "
+            "are in different modules cannot be found at all."
+        ),
+    )
+    scan.add_argument(
         "--include-unresolved", action="store_true",
         help=(
             "let findings whose source is a function parameter with no "
@@ -227,6 +235,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         notes=notes,
         command_line=command_line,
         tool_version=VERSION,
+        whole_program=not args.no_whole_program,
     )
 
     if args.mode != "engine" or args.repair:

@@ -40,6 +40,13 @@ from src.analysis.rules import (
 
 MAX_ROUNDS = 3
 
+#: How many distinct sinks one parameter is recorded as reaching. A bound,
+#: because a parameter handed down a deep call chain accumulates an entry per
+#: reachable sink, and a utility like `run(cmd)` called from everywhere would
+#: otherwise carry a list proportional to the program. Eight is well past
+#: what a reviewer reads, and the first entries are the shortest paths.
+MAX_PARAM_SINKS = 8
+
 
 def dedupe_findings(findings: list[TaintFinding]) -> list[TaintFinding]:
     """Collapse duplicates, preferring a confirmed flow over an unresolved one.
@@ -226,6 +233,16 @@ def merge(a: TaintValue, b: TaintValue) -> TaintValue:
     )
 
 
+def _has_decorator(node: ast.AST, name: str) -> bool:
+    for dec in getattr(node, "decorator_list", []):
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        if isinstance(target, ast.Name) and target.id == name:
+            return True
+        if isinstance(target, ast.Attribute) and target.attr == name:
+            return True
+    return False
+
+
 @dataclass
 class FunctionInfo:
     qualname: str
@@ -236,6 +253,7 @@ class FunctionInfo:
     body_text: str
     body_digest: str
     is_route: bool = False
+    is_bound_method: bool = False
 
 
 # What a parameter reaches: the rule, the dangerous argument position, the
@@ -251,11 +269,32 @@ class Summary:
 
     returns_params: frozenset[int] = frozenset()
     param_sinks: dict[int, list[ParamSink]] = field(default_factory=dict)
+    #: True when parameter 0 is the receiver (`self`/`cls`). Call sites write
+    #: `obj.method(x)`, so `x` is argument 0 there but parameter 1 here, and
+    #: every index has to be shifted to match them up.
+    is_bound_method: bool = False
 
 
 class PythonAnalyzer:
-    def __init__(self, rules: RuleSet = PYTHON_RULES):
+    def __init__(
+        self,
+        rules: RuleSet = PYTHON_RULES,
+        program=None,
+        module: str = "",
+    ):
         self.rules = rules
+        #: Set by the whole-program driver (src/analysis/program.py). When it
+        #: is None this analyzer behaves exactly as it did before whole-program
+        #: analysis existed: one file, no cross-module resolution. Single-file
+        #: scanning is a supported mode, not a degraded one -- the API scans
+        #: pasted snippets that have no repository around them.
+        self.program = program
+        #: This file's dotted module name, used to resolve relative imports
+        #: and to key the summaries it publishes.
+        self.module = module
+        #: Global keys this file asked about, hits and misses alike. The
+        #: driver uses it to decide what to re-analyse.
+        self.consulted: set[str] = set()
 
     # -- entry point -------------------------------------------------------
 
@@ -272,7 +311,9 @@ class PythonAnalyzer:
         lines = source.splitlines()
         self.path = path
         self.source_lines = lines
+        self.consulted = set()
         self.aliases = self._import_aliases(tree)
+        self._index_classes(tree)
         self.functions = self._index_functions(tree, source)
         self.module_digest = body_hash(source, "python")
         self.module_bound = collect_bound_names(tree.body)
@@ -311,16 +352,41 @@ class PythonAnalyzer:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     aliases[alias.asname or alias.name.split(".")[0]] = alias.name
-            elif isinstance(node, ast.ImportFrom) and node.module:
+            elif isinstance(node, ast.ImportFrom):
+                base = self._import_base(node)
+                if base is None:
+                    continue
                 for alias in node.names:
                     local = alias.asname or alias.name
-                    aliases[local] = f"{node.module}.{alias.name}"
+                    aliases[local] = f"{base}.{alias.name}" if base else alias.name
         return aliases
+
+    def _import_base(self, node: ast.ImportFrom) -> Optional[str]:
+        """The absolute package path an ``ImportFrom`` reads from.
+
+        `from .db import fetch` inside `app.routes` reads from `app.db`, and
+        every extra dot climbs one package. Resolving this needs the file's
+        own module name, which is why the whole-program driver passes it in;
+        without one, a relative import cannot be resolved and is skipped
+        rather than guessed at.
+        """
+        if not node.level:
+            return node.module or None
+        if not self.module:
+            return None
+        parts = self.module.split(".")
+        # `from . import x` inside a package's own __init__ is the package;
+        # inside a module it is that module's package, so one level is
+        # already consumed by dropping the module name itself.
+        climbed = parts[: len(parts) - node.level]
+        if node.module:
+            climbed = climbed + node.module.split(".")
+        return ".".join(climbed)
 
     def _index_functions(self, tree: ast.AST, source: str) -> dict[str, FunctionInfo]:
         out: dict[str, FunctionInfo] = {}
 
-        def walk(node: ast.AST, prefix: str) -> None:
+        def walk(node: ast.AST, prefix: str, in_class: bool = False) -> None:
             for child in ast.iter_child_nodes(node):
                 if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     qualname = f"{prefix}{child.name}"
@@ -340,13 +406,101 @@ class PythonAnalyzer:
                         body_text=text,
                         body_digest=body_hash(text, "python"),
                         is_route=self._is_route(child),
+                        # A bound method's first parameter is the receiver
+                        # and is not written at the call site. Recording that
+                        # here is what lets a caller line its arguments up
+                        # with the callee's parameters; without it every
+                        # argument is off by one and no method-mediated flow
+                        # is ever confirmed.
+                        is_bound_method=(
+                            in_class
+                            and bool(params)
+                            and params[0] in ("self", "cls")
+                            and not _has_decorator(child, "staticmethod")
+                        ),
                     )
                     walk(child, qualname + ".")
                 elif isinstance(child, ast.ClassDef):
-                    walk(child, f"{prefix}{child.name}.")
+                    walk(child, f"{prefix}{child.name}.", in_class=True)
 
         walk(tree, "")
         return out
+
+    def _index_classes(self, tree: ast.AST) -> None:
+        """Class names defined here, and the declared types of ``self.x``.
+
+        This is the minimum type inference that makes method calls
+        resolvable. The dangerous callee in real Python is almost never a
+        module-level function -- it is `ConfigParser.parse_config` or
+        `Api.upload_container`, reached as `self.config.parse_config(p)`.
+        Without knowing that `self.config` is a `ConfigParser`, that call
+        resolves to nothing and the flow through it is invisible.
+
+        Only constructor assignments are recorded, and only where the
+        callee reads as a class: capitalised by convention, or a class
+        defined in this file. A lowercase factory call is left untyped
+        rather than guessed at, because a wrong receiver type attributes a
+        flow to a function the program never calls.
+        """
+        self.classes: set[str] = set()
+        self.attr_types: dict[str, dict[str, str]] = {}
+
+        def walk(node: ast.AST, prefix: str) -> None:
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, ast.ClassDef):
+                    qualname = f"{prefix}{child.name}"
+                    self.classes.add(qualname)
+                    attrs = self.attr_types.setdefault(qualname, {})
+                    for sub in ast.walk(child):
+                        if not isinstance(sub, ast.Assign):
+                            continue
+                        constructed = self._constructed_class(sub.value)
+                        if constructed is None:
+                            continue
+                        for target in sub.targets:
+                            if (
+                                isinstance(target, ast.Attribute)
+                                and isinstance(target.value, ast.Name)
+                                and target.value.id == "self"
+                            ):
+                                attrs[target.attr] = constructed
+                    walk(child, qualname + ".")
+                elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    walk(child, f"{prefix}{child.name}.")
+
+        walk(tree, "")
+
+        # Module-level singletons. `service = OrderService()` at import time,
+        # used from inside a route, is the standard shape of a Python web
+        # application, and the type has to outlive the module scope that
+        # created it or no handler can resolve a call through it.
+        self.module_types: dict[str, str] = {}
+        for stmt in getattr(tree, "body", []):
+            if not isinstance(stmt, ast.Assign):
+                continue
+            constructed = self._constructed_class(stmt.value)
+            if constructed is None:
+                continue
+            for target in stmt.targets:
+                if isinstance(target, ast.Name):
+                    self.module_types[target.id] = constructed
+
+    def _constructed_class(self, node: ast.AST) -> Optional[str]:
+        """The class a call constructs, as a dotted name, or None."""
+        if not isinstance(node, ast.Call):
+            return None
+        path = self._access_path(node.func)
+        if not path:
+            return None
+        tail = path.split(".")[-1]
+        expanded = self.expand_alias(path)
+        if path in getattr(self, "classes", set()) or expanded in getattr(
+            self, "classes", set()
+        ):
+            return path
+        if tail[:1].isupper():
+            return expanded
+        return None
 
     def _is_route(self, node: ast.AST) -> bool:
         """Does a decorator mark this as an HTTP entry point?"""
@@ -371,6 +525,32 @@ class PythonAnalyzer:
         if isinstance(node, ast.Call):
             return self._access_path(node.func)
         return None
+
+    def expand_alias(self, path: str) -> str:
+        """A call path rewritten through this file's imports.
+
+        `fetch_user(...)` after `from db import fetch_user` is really
+        `db.fetch_user`, and that is the name the program index knows it by.
+        A path whose head is not an imported name is returned unchanged.
+        """
+        parts = path.split(".")
+        origin = self.aliases.get(parts[0])
+        if origin is None:
+            return path
+        return ".".join([origin] + parts[1:])
+
+    def program_summary(self, path: str) -> Optional[Summary]:
+        """A summary for a function defined in another module.
+
+        Returns None in single-file mode, which is what keeps `scan_source`
+        a pure function of the text it was handed.
+        """
+        if self.program is None:
+            return None
+        key, summary = self.program.lookup(self.expand_alias(path))
+        if key is not None:
+            self.consulted.add(key)
+        return summary
 
     def _loc(self, node: ast.AST, info: Optional[FunctionInfo]) -> Location:
         return Location(
@@ -443,6 +623,7 @@ class PythonAnalyzer:
         summary = Summary(
             returns_params=frozenset(ctx.returned_params),
             param_sinks=ctx.param_sinks,
+            is_bound_method=info.is_bound_method,
         )
         return ctx.findings, summary
 
@@ -470,6 +651,12 @@ class _Context:
             self.bound |= collect_bound_names(
                 list(info.node.body), tuple(info.params)
             )
+        # Local variable -> the class it holds, for resolving method calls.
+        # Inside a bound method `self` is known from the enclosing class,
+        # which is what makes `self.repo.fetch(x)` resolvable.
+        self.types: dict[str, str] = dict(getattr(analyzer, "module_types", {}))
+        if info is not None and info.is_bound_method and "." in info.qualname:
+            self.types["self"] = info.qualname.rsplit(".", 1)[0]
 
     # -- statements --------------------------------------------------------
 
@@ -483,8 +670,11 @@ class _Context:
 
         if isinstance(node, ast.Assign):
             value = self.eval(node.value)
+            constructed = self.a._constructed_class(node.value)
             for target in node.targets:
                 self.bind(target, value)
+                if constructed and isinstance(target, ast.Name):
+                    self.types[target.id] = constructed
         elif isinstance(node, ast.AnnAssign):
             if node.value is not None:
                 self.bind(node.target, self.eval(node.value))
@@ -777,8 +967,11 @@ class _Context:
             self._check_sink(node, rule, path, args, kwargs, receiver)
 
         # Interprocedural: a tainted argument entering a function that carries
-        # it to a sink is a finding at this call site.
-        self._check_call_summary(node, path, args)
+        # it to a sink is a finding at this call site. The typed path is tried
+        # first because `repo.fetch` only identifies a callee once `repo` has
+        # a class; `path` alone would look up a variable name.
+        summary_path = self._typed_path(node) or path
+        self._check_call_summary(node, path, args, summary_path)
 
         sanitizer = self.a.rules.sanitizer_for(path)
         if sanitizer:
@@ -821,12 +1014,14 @@ class _Context:
             return value
 
         # A local function that returns one of its parameters propagates taint.
-        summary = self._summary_for(path)
+        summary = self._summary_for(summary_path)
         if summary is not None:
             value = TaintValue.clean()
+            shift = self._receiver_shift(node, summary)
             for index in summary.returns_params:
-                if index < len(args):
-                    value = merge(value, args[index])
+                position = index - shift
+                if 0 <= position < len(args):
+                    value = merge(value, args[position])
             if value.tainted:
                 return value.with_step(
                     FlowStep(StepKind.CALL_RETURN, path,
@@ -841,6 +1036,70 @@ class _Context:
             )
         return TaintValue.clean()
 
+    def _type_of(self, node: ast.AST) -> Optional[str]:
+        """The class an expression evaluates to, where that is knowable."""
+        if isinstance(node, ast.Name):
+            return self.types.get(node.id)
+        if isinstance(node, ast.Attribute):
+            owner = self._type_of(node.value)
+            if owner is None:
+                return None
+            return self.a.attr_types.get(owner, {}).get(node.attr)
+        if isinstance(node, ast.Call):
+            return self.a._constructed_class(node)
+        return None
+
+    def _receiver_is_class(self, func: ast.AST) -> bool:
+        """Is the thing before the dot the class itself, not an instance?
+
+        `Repo.fetch(repo, uid)` reaches the same function as
+        `repo.fetch(uid)` but writes the receiver out as an argument, so the
+        two call shapes line up with the callee's parameters differently.
+        """
+        if not isinstance(func, ast.Attribute):
+            return False
+        if self._type_of(func.value) is not None:
+            return False  # it is an instance of a known class
+        path = self.a._access_path(func.value)
+        if not path:
+            return False
+        if path in self.a.classes or self.a.expand_alias(path) in self.a.classes:
+            return True
+        # An untyped, capitalised receiver reads as a class by convention.
+        return path.split(".")[-1][:1].isupper()
+
+    def _receiver_shift(self, node: ast.Call, summary: Summary) -> int:
+        """How many parameters the call site does not write.
+
+        One for a bound method reached through an instance --
+        `repo.fetch(uid)` passes `uid` as argument 0 while the callee sees
+        it as parameter 1, because `self` is parameter 0.
+
+        Zero for a plain function, for a `staticmethod`, and for an unbound
+        call through the class, where `self` is written out like any other
+        argument. Getting this wrong in either direction silently moves
+        every argument by one, which is worse than not resolving the call
+        at all.
+        """
+        if not summary.is_bound_method:
+            return 0
+        if not isinstance(node.func, ast.Attribute):
+            return 0
+        return 0 if self._receiver_is_class(node.func) else 1
+
+    def _typed_path(self, node: ast.Call) -> Optional[str]:
+        """A method call rewritten as ``Class.method``, if the receiver types.
+
+        `repo.fetch(uid)` where `repo = Repo()` becomes `Repo.fetch`, and
+        with an imported `Repo` it becomes `app.db.Repo.fetch` -- a key the
+        program index can resolve to another file.
+        """
+        func = node.func
+        if not isinstance(func, ast.Attribute):
+            return None
+        owner = self._type_of(func.value)
+        return None if owner is None else f"{owner}.{func.attr}"
+
     def _summary_for(self, path: str) -> Optional[Summary]:
         if path in self.a.summaries:
             return self.a.summaries[path]
@@ -848,7 +1107,7 @@ class _Context:
         for qualname, summary in self.a.summaries.items():
             if qualname == tail or qualname.endswith("." + tail):
                 return summary
-        return None
+        return self.a.program_summary(path)
 
     # -- sink checking -----------------------------------------------------
 
@@ -905,22 +1164,46 @@ class _Context:
             self._emit(node, rule, path, index, value)
 
     def _check_call_summary(
-        self, node: ast.Call, path: str, args: list[TaintValue]
+        self,
+        node: ast.Call,
+        path: str,
+        args: list[TaintValue],
+        summary_path: Optional[str] = None,
     ) -> None:
-        summary = self._summary_for(path)
+        summary = self._summary_for(summary_path or path)
         if summary is None or not summary.param_sinks:
             return
+        shift = self._receiver_shift(node, summary)
         for param_index, entries in summary.param_sinks.items():
-            if param_index >= len(args):
+            arg_index_at_call = param_index - shift
+            if arg_index_at_call < 0 or arg_index_at_call >= len(args):
                 continue
-            value = args[param_index]
-            if not value.tainted or value.symbolic:
+            value = args[arg_index_at_call]
+            if not value.tainted:
+                continue
+            if value.symbolic:
+                # This function's own parameter is being handed to a callee
+                # that takes it to a sink. That makes *this* function
+                # dangerous too, so the fact is published in its summary and
+                # the caller above can be checked in the next round.
+                #
+                # Without this the chain can only ever be one hop deep: a
+                # source reaching a sink through a single call. Real code is
+                # route -> service -> repository, and every flow longer than
+                # one call was invisible.
+                for owner in value.from_params:
+                    bucket = self.param_sinks.setdefault(owner, [])
+                    for entry in entries:
+                        if len(bucket) >= MAX_PARAM_SINKS:
+                            break
+                        if entry not in bucket:
+                            bucket.append(entry)
                 continue
             for rule, arg_index, sink_loc, sink_path in entries:
                 stepped = value.with_step(
                     FlowStep(StepKind.ARG_PASS, path,
                              self.a._loc(node, self.info),
-                             f"passed to {path} as argument {param_index}")
+                             f"passed to {path} as argument {arg_index_at_call}")
                 )
                 self._emit(node, rule, sink_path, arg_index, stepped,
                            interprocedural=True, sink_location=sink_loc)

@@ -39,6 +39,18 @@ def _finding_block(finding: Finding, gating: bool) -> list[str]:
         marks.append("partial sanitiser: " + ",".join(taint.sanitizers_seen))
     if not gating:
         marks.append("not gating")
+
+    # A flow that crosses files is the thing a single-file scanner cannot
+    # find, and it is also the thing a reader is most likely to misread, so
+    # it is labelled and every step carries its own file.
+    files_in_flow = []
+    for step in taint.flow:
+        name = step.location.file or finding.file
+        if name not in files_in_flow:
+            files_in_flow.append(name)
+    crosses = len(files_in_flow) > 1
+    if crosses:
+        marks.append(f"crosses {len(files_in_flow)} files")
     suffix = ("  (" + "; ".join(marks) + ")") if marks else ""
 
     out = [
@@ -46,12 +58,25 @@ def _finding_block(finding: Finding, gating: bool) -> list[str]:
         f"       {finding.file}:{taint.sink.line} in "
         f"{taint.sink.function or '<module>'}",
     ]
-    for step in taint.flow:
-        detail = f"  -- {step.detail}" if step.detail else ""
-        out.append(
-            f"         line {step.location.line:>5}  {step.kind.value:<12} "
-            f"{step.symbol}{detail}"
-        )
+    if crosses:
+        places = [
+            f"{step.location.file or finding.file}:{step.location.line}"
+            for step in taint.flow
+        ]
+        width = max(len(place) for place in places)
+        for step, place in zip(taint.flow, places):
+            detail = f"  -- {step.detail}" if step.detail else ""
+            out.append(
+                f"         {place:<{width}}  {step.kind.value:<12} "
+                f"{step.symbol}{detail}"
+            )
+    else:
+        for step in taint.flow:
+            detail = f"  -- {step.detail}" if step.detail else ""
+            out.append(
+                f"         line {step.location.line:>5}  {step.kind.value:<12} "
+                f"{step.symbol}{detail}"
+            )
     if finding.provenance == "engine":
         out.append(
             f"       sink: {arg_description(taint.sink_arg_index)} of "
@@ -148,6 +173,11 @@ def render(report: ScanReport, threshold: str = "high") -> str:
             f"unconfirmed {counts['unresolved_source']} sourced at a parameter "
             f"whose caller is not in the file"
             + ("" if report.include_unresolved else " (not gating)")
+        )
+    if report.cross_file_findings:
+        out.append(
+            f"cross-file  {report.cross_file_findings} finding(s) whose source "
+            f"and sink are in different files"
         )
     if counts["llm_proposed"]:
         out.append(

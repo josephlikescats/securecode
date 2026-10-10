@@ -179,6 +179,12 @@ class ScanReport:
     #: one that can fail a build), ``hybrid`` (engine plus model annotation)
     #: or ``llm`` (the model as an independent arm, for comparison).
     mode: str = "engine"
+    #: Findings whose source and sink are in different files. Reported
+    #: because they are the ones a single-file scanner cannot produce at
+    #: all, so the count is the clearest measure of what the whole-program
+    #: pass is buying.
+    cross_file_findings: int = 0
+    modules_indexed: int = 0
 
     def gating(self, threshold: str) -> list[Finding]:
         """The findings that decide the exit code, in one place.

@@ -10,7 +10,7 @@ your analyser has to approve.
 
 [![CI](https://github.com/josephlikescats/codesec/actions/workflows/ci.yml/badge.svg)](https://github.com/josephlikescats/codesec/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-345%20passing-brightgreen.svg)](#testing)
+[![Tests](https://img.shields.io/badge/tests-360%20passing-brightgreen.svg)](#testing)
 [![SARIF](https://img.shields.io/badge/output-SARIF%202.1.0-informational.svg)](#ci-integration)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey.svg)](#license)
 
@@ -56,6 +56,8 @@ cannot tell you where it came from.
 | --- | :---: | :---: | :---: |
 | Tells `execute(sql)` from `execute(sql, params)` | ✗ | ✗ | **✓** argument positions |
 | Follows a value across functions | ✗ | ✗ | **✓** interprocedural summaries |
+| Follows it across files and modules | ✗ | ✗ | **✓** whole-program fixpoint |
+| Follows it into a method on an object | ✗ | ✗ | **✓** receiver typing |
 | Knows a sanitizer closed the path | ✗ | ✗ | **✓** tracked and reported |
 | Distinguishes a credential from a docstring | ✗ | ~ | **✓** literals from the parse tree |
 | Survives reformatting the file | ✗ | ✗ | **✓** position-free identity |
@@ -103,6 +105,7 @@ python -m src.cli.main rules                               # the catalogue
 | `--diff-base REF` | Scan only files changed since the fork point with `REF`. A clean result then means clean *in the changed files*, and the report says so. |
 | `--baseline` / `--write-baseline` | Accept an existing backlog, fail only on new findings. |
 | `--baseline-audit` | Report what the baseline matched, what is stale, and where one entry covers several findings. |
+| `--no-whole-program` | Analyse each file on its own. Faster, but a flow whose source and sink are in different modules cannot be found at all. |
 | `--include-unresolved` | Let findings sourced at a parameter with no visible caller fail the build. They are reported either way. |
 | `--exit-zero` | Always exit 0 when the scan completed, whatever it found. |
 
@@ -187,8 +190,17 @@ path and no regular expressions over raw lines.
   reported as an error, never as clean.
 - **Flows** — the engine resolves an untrusted source, each propagation step,
   and the sink, so a finding carries a real source→sink pair instead of a
-  single line. Function summaries carry taint across call boundaries within a
-  file.
+  single line.
+- **Across the whole program** — a value read in a route module, handed to a
+  service and used in a query three imports away is one finding with the path
+  across all three files. Function summaries are published under a
+  program-wide key and propagated to a fixpoint, so the chain can be any depth
+  rather than one call. Pass `--no-whole-program` to analyse each file alone.
+- **Into methods** — `self.repo.find(order_id)` only names a callee once
+  `self.repo` has a class, so the engine tracks constructor assignments,
+  `self.x = C()` attributes and module-level singletons. A bound method's
+  `self` is accounted for when lining a call's arguments up against the
+  callee's parameters, which is what most of real Python needs.
 - **Argument positions** — sink rules name the *dangerous argument*. That is
   what separates `cur.execute(query)` (taint in argument 0 → reported) from
   `cur.execute(sql, (uid,))` (taint in argument 1 → not reported), and it is
@@ -275,13 +287,13 @@ src/
   scan/         file selection and the scan runner
   api/          FastAPI surface and scan history
   web/          React + Vite dashboard
-tests/          345 tests
+tests/          360 tests
 ```
 
 ## Testing
 
 ```bash
-python -m pytest -q          # 345 passing
+python -m pytest -q          # 360 passing
 ```
 
 The model layer is covered without a network or an API key: the HTTP transport
