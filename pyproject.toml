@@ -82,13 +82,24 @@ agent = [
     "anthropic>=0.49.0",
 ]
 
+[project.scripts]
+securecode = "src.cli.main:main"
+securecode-install-hook = "src.cli.install_hook:main"
+
 [project.urls]
 Homepage = "https://github.com/securecode-ai/securecode-ai"
 Repository = "https://github.com/securecode-ai/securecode-ai"
 Issues = "https://github.com/securecode-ai/securecode-ai/issues"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+# Package `src` itself, not its contents. Every import in the codebase is
+# written `from src.analysis...`, so installing the subpackages as top-level
+# names (`analysis`, `cli`, ...) produced a distribution where nothing was
+# importable unless the working directory was the repository root.
+include = ["src*"]
+
+[tool.setuptools.package-data]
+"*" = ["../hooks/pre-push"]
 
 [tool.ruff]
 line-length = 100
