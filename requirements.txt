@@ -1,22 +1,45 @@
-fastapi>=0.95.0
-httpx>=0.24.0
-python-dotenv>=1.0.0
+# Runtime and test dependencies.
+#
+# pyproject.toml is authoritative; this file mirrors it for `pip install -r`,
+# which the README and the Docker image use. If you change one, change both.
+# They had drifted badly: this file was missing the tree-sitter packages
+# entirely, so a clean install produced a scanner that could not parse a
+# single JavaScript file, and CI failed on every JS test.
+
+# --- API ---
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
 python-multipart>=0.0.6
-uvicorn[standard]>=0.22.0
-python-multipart>=0.0.6
-transformers>=4.36.0
-httpx>=0.24.0
-# torch is optional; install appropriate wheel for your platform
-# e.g., pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
-
-pytest>=7.0.0
-# ruff is recommended for linting in CI; install separately if desired
-black>=24.0.0
-
-# dev extras
+httpx>=0.26.0
 python-dotenv>=1.0.0
+jinja2>=3.1.3
+aiofiles>=23.2.1
 
+# --- Analysis ---
+# Required, not optional: src/analysis/languages/js_adapter.py cannot parse
+# anything without these, and every .js, .ts and .tsx file reports a parser
+# error.
+tree-sitter>=0.23.0
+tree-sitter-javascript>=0.23.0
+tree-sitter-typescript>=0.23.0
+pyyaml>=6.0.1
+packaging>=24.0
+python-dateutil>=2.8.2
 
-# Optional: the Claude-backed triage/discovery/repair passes (--mode hybrid,
-# --mode llm, --repair). The default --mode engine needs none of this.
-# pip install anthropic
+# --- Tests ---
+# pytest-asyncio is required, not a nicety: pyproject sets asyncio_mode=auto
+# and the API tests are async, so they error at collection without it.
+pytest>=7.4.0
+pytest-asyncio>=0.23.0
+
+# --- Deliberately absent ---
+# transformers, torch, sentencepiece, tokenizers: nothing under src/ has
+# imported them since detection became taint analysis. They live in the `ml`
+# extra of pyproject.toml for the superseded classifier experiment.
+#     pip install -e ".[ml]"
+#
+# anthropic: only the optional model passes need it (--mode hybrid, --mode
+# llm, --repair). The default --mode engine runs with no network and no key.
+#     pip install -e ".[agent]"

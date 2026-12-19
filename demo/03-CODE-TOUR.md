@@ -86,7 +86,7 @@ arbitrary repo URL/branch endpoint exists. Use the actual decorated routes above
 | `src/integrations/jenkins_plugin.py` | Jenkinsfile/job XML generation | Live trigger/results helpers are placeholders |
 | `.github/workflows/ci.yml` | Backend tests and frontend build | Ruff command has `|| true`, so lint is advisory there |
 | `.github/workflows/security-scan.yml` | Actual checked-in security workflow | Per-file wrapper scan, `af_` output, critical-only final gate; not identical to CLI |
-| `pyproject.toml`, `requirements.txt` | Dependency/project metadata | Drift: obsolete deps, missing tree-sitter deps, packaging namespace mismatch |
+| `pyproject.toml`, `requirements.txt` | Dependency/project metadata | Fixed 19 Dec 2026: tree-sitter and pytest-asyncio were undeclared in both, so a clean install could not parse JavaScript and CI failed; the model stack moved to the `ml` extra; `src` is now the installed package, with `securecode` and `securecode-install-hook` entry points |
 | `.env.example` | Configuration template | Some settings are historical; only code-read settings actually affect behavior |
 | `Dockerfile`, `docker-compose.yml` | Container scaffolding | Current backend build references missing config directory |
 | `src/web/Dockerfile` | Frontend container | Inspect build-time API URL and served port before using |
