@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="SecureCode" tests="1" failures="1" skipped="0" time="0.002">
+  <testsuite name="securecode.taint" tests="1" failures="1" skipped="0" time="0.002">
+    <properties>
+      <property name="filesScanned" value="1"/>
+      <property name="diffBase" value=""/>
+      <property name="suppressedBySanitizer" value="0"/>
+    </properties>
+    <testcase classname="sql_vulnerable.py" name="py-sqli sql_vulnerable.py:8 cursor.execute">
+      <failure type="CWE-89" message="SQL injection">SQL injection (CWE-89, critical)
+
+  file   sql_vulnerable.py
+  source input at line 6
+  sink   argument 0 of cursor.execute at line 8
+  scope  lookup_user
+
+  flow
+    line     6  source       input  -- Process stdin
+    line     6  assign       user_id  -- assignment
+    line     8  concat       add  -- binary operation
+    line     8  sink         cursor.execute  -- argument 0 of cursor.execute
+
+  invariant  Untrusted input must remain query data and must not alter SQL structure.</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

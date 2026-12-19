@@ -1,0 +1,22 @@
+{
+  "request": {
+    "code": "// DEMO SOURCE ONLY: scan this file; do not run it.\nexport function Preview(props: { body: string }) {\n  return <section>{props.body}</section>;\n}\n",
+    "language": "tsx",
+    "file_path": "demo/fixtures/react/xss_fixed.tsx"
+  },
+  "response": {
+    "scan_id": "62c34fca-6c7e-4990-856f-97018769bb44",
+    "file_path": "demo/fixtures/react/xss_fixed.tsx",
+    "language": "tsx",
+    "findings": [],
+    "fingerprints": [],
+    "scan_time_ms": 0.6670000148005784,
+    "lines_scanned": 4,
+    "has_issues": false,
+    "functions_analyzed": 1,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 0,
+    "scanned_at": "2026-10-16T08:19:54.152750"
+  }
+}

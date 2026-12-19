@@ -1,0 +1,22 @@
+{
+  "request": {
+    "code": "# DEMO SOURCE ONLY: scan this file; do not run it.\nimport sqlite3\n\n\ndef lookup_user():\n    user_id = int(input(\"Numeric user ID: \"))\n    cursor = sqlite3.connect(\":memory:\").cursor()\n    cursor.execute(\"SELECT name FROM users WHERE id = \" + str(user_id))\n",
+    "language": "python",
+    "file_path": "demo/fixtures/python/sql_sanitized.py"
+  },
+  "response": {
+    "scan_id": "b3cd08c3-6b18-465b-a01b-dd8e4124ecfd",
+    "file_path": "demo/fixtures/python/sql_sanitized.py",
+    "language": "python",
+    "findings": [],
+    "fingerprints": [],
+    "scan_time_ms": 1.4178999699652195,
+    "lines_scanned": 8,
+    "has_issues": false,
+    "functions_analyzed": 1,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 1,
+    "scanned_at": "2026-10-16T08:19:54.189164"
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "tool": {
+    "name": "SecureCode",
+    "version": "0.1.0"
+  },
+  "root": "C:\\Users\\rachi\\DevSecOps\\demo\\fixtures\\cross_file\\vulnerable",
+  "mode": "engine",
+  "started_at": "2026-10-16T02:49:55.544283+00:00",
+  "duration_seconds": 0.004,
+  "command_line": "securecode scan demo/fixtures/cross_file/vulnerable --format json -o demo/evidence/cross-file.json",
+  "scope": {
+    "files_scanned": 3,
+    "lines_scanned": 18,
+    "diff_base": null,
+    "include_unresolved": false,
+    "files_with_errors": []
+  },
+  "counts": {
+    "total": 1,
+    "by_severity": {
+      "critical": 1
+    },
+    "baselined": 0,
+    "unresolved_source": 0,
+    "llm_proposed": 0,
+    "suppressed_by_sanitizer": 0
+  },
+  "llm": null,
+  "warnings": [],
+  "findings": [
+    {
+      "rule_id": "py-sqli",
+      "cwe": "CWE-89",
+      "category": "injection",
+      "severity": "critical",
+      "title": "SQL injection",
+      "source": {
+        "file": "routes.py",
+        "line": 6,
+        "col": 14,
+        "end_line": 6,
+        "end_col": 32,
+        "function": "handle_request",
+        "offset_in_function": 1,
+        "function_body_hash": "6c3559d9cba99eea"
+      },
+      "sink": {
+        "file": "repository.py",
+        "line": 6,
+        "col": 11,
+        "end_line": 6,
+        "end_col": 73,
+        "function": "fetch_user",
+        "offset_in_function": 2,
+        "function_body_hash": "6f3b1f73119b4219"
+      },
+      "flow": [
+        {
+          "kind": "source",
+          "symbol": "input",
+          "detail": "Process stdin",
+          "file": "routes.py",
+          "line": 6
+        },
+        {
+          "kind": "assign",
+          "symbol": "user_id",
+          "detail": "assignment",
+          "file": "routes.py",
+          "line": 6
+        },
+        {
+          "kind": "arg_pass",
+          "symbol": "service.find_user",
+          "detail": "passed to service.find_user as argument 0",
+          "file": "routes.py",
+          "line": 7
+        },
+        {
+          "kind": "sink",
+          "symbol": "cursor.execute",
+          "detail": "argument 0 of cursor.execute",
+          "file": "repository.py",
+          "line": 6
+        }
+      ],
+      "sink_callee": "cursor.execute",
+      "sink_arg_index": 0,
+      "source_symbol": "input",
+      "language": "python",
+      "invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+      "confidence": 0.9,
+      "sanitizers_seen": [],
+      "unresolved_source": false,
+      "suppressed_by": null,
+      "is_reported": true,
+      "stable_key": "f343c5b11cd4f8eb",
+      "file": "repository.py",
+      "key": "f343c5b11cd4f8eb",
+      "provenance": "engine",
+      "snippet": "    return cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)"
+    }
+  ]
+}

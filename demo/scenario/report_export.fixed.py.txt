@@ -1,0 +1,41 @@
+"""Report export endpoint -- repaired.
+
+The only change from the vulnerable version is how `department` reaches the
+statement: bound as a parameter instead of concatenated into it. The call to
+`cursor.execute` is still there, so "the dangerous function disappeared" is not
+what the scanner is keying on -- it is keying on which argument the untrusted
+value reaches.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from flask import Blueprint, request
+
+export_bp = Blueprint("export", __name__)
+
+
+def _connect() -> sqlite3.Connection:
+    return sqlite3.connect("analytics.db")
+
+
+@export_bp.route("/reports/export")
+def export_report():
+    """Export one department's rows as CSV."""
+    department = request.args.get("department", "sales")
+    period = request.args.get("period", "2026-Q4")
+
+    connection = _connect()
+    cursor = connection.cursor()
+
+    query = (
+        "SELECT employee, hours, revenue FROM timesheets "
+        "WHERE department = ? AND period = ?"
+    )
+    cursor.execute(query, (department, period))
+
+    rows = cursor.fetchall()
+    header = "employee,hours,revenue"
+    body = "\n".join(",".join(str(column) for column in row) for row in rows)
+    return header + "\n" + body

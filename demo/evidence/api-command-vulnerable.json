@@ -1,0 +1,120 @@
+{
+  "request": {
+    "code": "# DEMO SOURCE ONLY: scan this file; do not run it.\nimport os\n\n\ndef list_directory(directory):\n    os.system(\"dir \" + directory)\n\n\ndef main():\n    directory = input(\"Directory: \")\n    list_directory(directory)\n",
+    "language": "python",
+    "file_path": "demo/fixtures/python/command_vulnerable.py"
+  },
+  "response": {
+    "scan_id": "a2140eff-35e7-4f8b-bd00-25195087fb48",
+    "file_path": "demo/fixtures/python/command_vulnerable.py",
+    "language": "python",
+    "findings": [
+      {
+        "id": "py-cmdi-system_6",
+        "category": "injection",
+        "severity": "critical",
+        "title": "OS command injection",
+        "description": "Untrusted input from input (line 10) reaches argument 0 of os.system (line 6) in list_directory, via source -> assign -> arg_pass -> sink.",
+        "code_snippet": "os.system(\"dir \" + directory)",
+        "line_number": 6,
+        "cwe_id": "CWE-78",
+        "confidence": 0.9,
+        "remediation": "Invoke the program directly with an argument vector and no shell:\n    subprocess.run([\"ping\", \"-c\", \"1\", host], shell=False)\nIf a shell is unavoidable, quote with shlex.quote().",
+        "references": [
+          "https://cwe.mitre.org/data/definitions/78.html",
+          "https://owasp.org/www-community/attacks/Command_Injection"
+        ],
+        "source": "taint",
+        "rule_id": "py-cmdi-system",
+        "source_line": 10,
+        "source_symbol": "input",
+        "sink_line": 6,
+        "sink_callee": "os.system",
+        "sink_arg_index": 0,
+        "flow": [
+          {
+            "kind": "source",
+            "symbol": "input",
+            "line": 10,
+            "detail": "Process stdin"
+          },
+          {
+            "kind": "assign",
+            "symbol": "directory",
+            "line": 10,
+            "detail": "assignment"
+          },
+          {
+            "kind": "arg_pass",
+            "symbol": "list_directory",
+            "line": 11,
+            "detail": "passed to list_directory as argument 0"
+          },
+          {
+            "kind": "sink",
+            "symbol": "os.system",
+            "line": 6,
+            "detail": "argument 0 of os.system"
+          }
+        ],
+        "function_name": "list_directory",
+        "offset_in_function": 1,
+        "function_body_hash": "1cb16191bf999279",
+        "sanitizers_seen": [],
+        "file_path": "demo/fixtures/python/command_vulnerable.py",
+        "invariant": "Untrusted input must not be interpreted as shell syntax or commands."
+      }
+    ],
+    "fingerprints": [
+      {
+        "fingerprint_id": "af_6e02708c4bc25f7b",
+        "vulnerability_id": "py-cmdi-system_6",
+        "finding_id": "py-cmdi-system_6",
+        "source_location": {
+          "file_path": "demo/fixtures/python/command_vulnerable.py",
+          "line": 6,
+          "description": "untrusted input represented by the finding"
+        },
+        "sink_location": {
+          "file_path": "demo/fixtures/python/command_vulnerable.py",
+          "line": 6,
+          "description": "os.system(\"dir \" + directory)"
+        },
+        "data_flow_path": [
+          "source: untrusted input near demo/fixtures/python/command_vulnerable.py:6",
+          "propagation: os.system(\"dir \" + directory)",
+          "sink: OS command injection at demo/fixtures/python/command_vulnerable.py:6"
+        ],
+        "vulnerability_type": "command_injection",
+        "security_invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+        "patch_diff_signature": "unavailable",
+        "attack_type": "command_injection",
+        "malicious_inputs": [
+          "; id",
+          "$(whoami)"
+        ],
+        "benign_inputs": [
+          "report-2026",
+          "backup_01"
+        ],
+        "expected_pre_patch_behavior": "A malicious command_injection input reaches the vulnerable sink and may be interpreted unsafely.",
+        "expected_post_patch_behavior": "After a future patch, malicious inputs are blocked or neutralized; benign inputs remain valid. Reject shell metacharacters or invoke a fixed executable without shell interpretation.",
+        "expected_safe_behavior": "Reject shell metacharacters or invoke a fixed executable without shell interpretation.",
+        "verification_steps": [
+          "Run the vulnerable path with every malicious input and verify it is rejected or neutralized.",
+          "Run the same path with every benign input and verify its expected result is preserved.",
+          "Re-scan the patched code and confirm the invariant holds and this finding is absent."
+        ],
+        "confidence": 0.9
+      }
+    ],
+    "scan_time_ms": 5.33670000731945,
+    "lines_scanned": 11,
+    "has_issues": true,
+    "functions_analyzed": 2,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 0,
+    "scanned_at": "2026-10-16T08:19:54.011769"
+  }
+}

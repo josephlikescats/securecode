@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "created_at": "2026-10-16T02:49:57.272109+00:00",
+  "source": "securecode scan demo/fixtures/python/sql_vulnerable.py --write-baseline demo/evidence/baseline.json",
+  "key_scheme": "securecode.stable_key/v1",
+  "key_scheme_note": "Position-free: rule, sink callee, argument index, enclosing function, source symbol and the chain of tainted symbols. No line number, no path, no offset. Entries are matched on the key alone; path and line are advisory, so a moved or reformatted file still matches.",
+  "entries": [
+    {
+      "key": "4b7d5be7ef138291",
+      "rule": "py-sqli",
+      "path": "sql_vulnerable.py",
+      "line": 8,
+      "severity": "critical"
+    }
+  ]
+}

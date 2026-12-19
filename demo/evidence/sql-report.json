@@ -1,0 +1,104 @@
+{
+  "tool": {
+    "name": "SecureCode",
+    "version": "0.1.0"
+  },
+  "root": "C:\\Users\\rachi\\DevSecOps\\demo\\fixtures\\python",
+  "mode": "engine",
+  "started_at": "2026-10-16T02:49:56.310925+00:00",
+  "duration_seconds": 0.002,
+  "command_line": "securecode scan demo/fixtures/python/sql_vulnerable.py --format json -o demo/evidence/sql-report.json",
+  "scope": {
+    "files_scanned": 1,
+    "lines_scanned": 8,
+    "diff_base": null,
+    "include_unresolved": false,
+    "files_with_errors": []
+  },
+  "counts": {
+    "total": 1,
+    "by_severity": {
+      "critical": 1
+    },
+    "baselined": 0,
+    "unresolved_source": 0,
+    "llm_proposed": 0,
+    "suppressed_by_sanitizer": 0
+  },
+  "llm": null,
+  "warnings": [],
+  "findings": [
+    {
+      "rule_id": "py-sqli",
+      "cwe": "CWE-89",
+      "category": "injection",
+      "severity": "critical",
+      "title": "SQL injection",
+      "source": {
+        "file": "sql_vulnerable.py",
+        "line": 6,
+        "col": 14,
+        "end_line": 6,
+        "end_col": 32,
+        "function": "lookup_user",
+        "offset_in_function": 1,
+        "function_body_hash": "b8e9a4ed7df89673"
+      },
+      "sink": {
+        "file": "sql_vulnerable.py",
+        "line": 8,
+        "col": 4,
+        "end_line": 8,
+        "end_col": 66,
+        "function": "lookup_user",
+        "offset_in_function": 3,
+        "function_body_hash": "b8e9a4ed7df89673"
+      },
+      "flow": [
+        {
+          "kind": "source",
+          "symbol": "input",
+          "detail": "Process stdin",
+          "file": "sql_vulnerable.py",
+          "line": 6
+        },
+        {
+          "kind": "assign",
+          "symbol": "user_id",
+          "detail": "assignment",
+          "file": "sql_vulnerable.py",
+          "line": 6
+        },
+        {
+          "kind": "concat",
+          "symbol": "add",
+          "detail": "binary operation",
+          "file": "sql_vulnerable.py",
+          "line": 8
+        },
+        {
+          "kind": "sink",
+          "symbol": "cursor.execute",
+          "detail": "argument 0 of cursor.execute",
+          "file": "sql_vulnerable.py",
+          "line": 8
+        }
+      ],
+      "sink_callee": "cursor.execute",
+      "sink_arg_index": 0,
+      "source_symbol": "input",
+      "language": "python",
+      "invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+      "confidence": 1.0,
+      "sanitizers_seen": [],
+      "unresolved_source": false,
+      "suppressed_by": null,
+      "is_reported": true,
+      "stable_key": "4b7d5be7ef138291",
+      "file": "sql_vulnerable.py",
+      "key": "4b7d5be7ef138291",
+      "provenance": "engine",
+      "snippet": "    cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)"
+    }
+  ]
+}

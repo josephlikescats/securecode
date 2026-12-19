@@ -1,0 +1,12 @@
+# Build artefacts. Regenerate with:
+#   python demo/codelearner/build.py   -> codelearner/dist/*.html
+# The .exe and the distributable zips are built from that; see the kit README.
+codelearner/dist/
+codelearner/build_out/
+codelearner/build_tmp/
+*.zip
+
+# Scratch space used while rehearsing the demo: a throwaway git repository for
+# --diff-base, a scan-history database, and files produced by the fixtures.
+workspace/
+__pycache__/

@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SecureCode code learner</title>
+<style>
+/* Layout: a file/unit index on the left, one unit at a time on the right.
+   Single dark world by choice -- this is a code reader and lives beside an
+   editor, so every colour, the background and color-scheme are set explicitly. */
+:root {
+  color-scheme: dark;
+  --bg: #0c111b;
+  --surface: #141b29;
+  --surface-2: #1b2334;
+  --raised: #212b40;
+  --ink: #e9eefa;
+  --ink-dim: #9fabc4;
+  --ink-faint: #6b7794;
+  --line: #243049;
+  --accent: #6f8cff;
+  --accent-soft: #1a2342;
+  --note: #ffc46b;
+  --note-soft: #2a2213;
+  --watch: #6fd8b0;
+  --watch-soft: #11291f;
+  --sig: #ff9fb4;
+  --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Consolas", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-size: 15px; line-height: 1.6;
+  display: grid; grid-template-columns: 290px minmax(0, 1fr);
+}
+@media (max-width: 900px) { body { grid-template-columns: 1fr; height: auto; } }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- index ---------- */
+aside {
+  background: var(--surface); border-right: 1px solid var(--line);
+  overflow-y: auto; padding: 16px 0 28px;
+}
+@media (max-width: 900px) { aside { max-height: 42vh; border-right: none; border-bottom: 1px solid var(--line); } }
+.brand { padding: 0 16px 14px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.brand h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+.brand p { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-faint); font-family: var(--mono); }
+.filegroup { margin-bottom: 2px; }
+.filehead {
+  display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left;
+  padding: 8px 14px; background: none; border: 0; cursor: pointer;
+  color: var(--ink-dim); font-family: var(--sans); font-size: 12.5px; font-weight: 600;
+}
+.filehead:hover { background: var(--surface-2); color: var(--ink); }
+.filehead .fidx { font-family: var(--mono); font-size: 10px; color: var(--ink-faint); }
+.filehead .fcount { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--ink-faint); }
+.unitlist { list-style: none; margin: 0 0 6px; padding: 0; }
+.unitlist button {
+  display: block; width: 100%; text-align: left; background: none; border: 0;
+  padding: 4px 14px 4px 34px; cursor: pointer;
+  color: var(--ink-faint); font-family: var(--mono); font-size: 11.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-left: 2px solid transparent;
+}
+.unitlist button:hover { color: var(--ink); background: var(--surface-2); }
+.unitlist button.on { color: var(--accent); border-left-color: var(--accent); background: var(--accent-soft); }
+.unitlist button.seen::after { content: " \2713"; color: var(--watch); }
+
+/* ---------- reader ---------- */
+main { overflow-y: auto; padding: 0; display: flex; flex-direction: column; }
+.topbar {
+  position: sticky; top: 0; z-index: 5; background: rgba(12,17,27,.93);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  padding: 12px 26px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+}
+.crumb { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); }
+.crumb b { color: var(--ink-dim); font-weight: 500; }
+.bar { flex: 1 1 140px; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; min-width: 90px; }
+.bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .25s ease; }
+.counter { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); }
+
+.reader { padding: 24px 26px 40px; max-width: 1000px; }
+.filecard {
+  background: linear-gradient(180deg, var(--accent-soft), transparent);
+  border: 1px solid var(--line); border-radius: 11px; padding: 16px 19px; margin-bottom: 22px;
+}
+.filecard .lab { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.filecard h2 { margin: 6px 0 4px; font-size: 20px; font-weight: 650; }
+.filecard .path { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); }
+.filecard .blurb { margin: 10px 0 0; font-size: 14px; color: var(--ink-dim); max-width: 68ch; }
+.filecard .intro { margin: 10px 0 0; font-size: 14px; color: var(--ink); max-width: 68ch; }
+
+h3.unit { font-size: 19px; margin: 0 0 3px; font-weight: 650; letter-spacing: -.01em; }
+.unitmeta { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); margin-bottom: 16px; }
+.unitmeta .kind {
+  display: inline-block; padding: 1px 7px; border-radius: 4px; margin-right: 8px;
+  background: var(--raised); color: var(--ink-dim);
+}
+.sig {
+  font-family: var(--mono); font-size: 12.5px; color: var(--sig);
+  background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--sig);
+  border-radius: 0 7px 7px 0; padding: 8px 12px; margin-bottom: 14px; overflow-x: auto; white-space: pre;
+}
+.doc {
+  font-size: 13.5px; color: var(--ink-dim); margin-bottom: 14px; max-width: 70ch;
+  padding-left: 12px; border-left: 2px solid var(--line);
+}
+.block { margin-bottom: 16px; border-radius: 9px; padding: 13px 16px; max-width: 72ch; }
+.block .lab { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+.block.note { background: var(--note-soft); border: 1px solid #4a3a16; }
+.block.note .lab { color: var(--note); }
+.block.watch { background: var(--watch-soft); border: 1px solid #1d4736; }
+.block.watch .lab { color: var(--watch); }
+.block.watch ul { margin: 0; padding-left: 18px; }
+.block.watch li { margin-bottom: 5px; font-size: 13.5px; }
+.block p { margin: 0; font-size: 14px; }
+
+.codewrap { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface); margin-bottom: 18px; }
+.codewrap header {
+  padding: 7px 13px; border-bottom: 1px solid var(--line);
+  font-family: var(--mono); font-size: 11px; color: var(--ink-faint);
+  display: flex; justify-content: space-between; gap: 10px;
+}
+pre.code { margin: 0; padding: 12px 0; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.65; }
+pre.code .row { display: block; padding: 0 14px; white-space: pre; }
+pre.code .n { display: inline-block; width: 3.1em; color: #46536f; text-align: right; padding-right: 14px; user-select: none; }
+.k { color: #c6a0ff; } .s { color: #9ae6a0; } .c { color: #5f6d8a; font-style: italic; }
+.f { color: #7fb4ff; } .num2 { color: #ffc46b; } .d { color: #ff9fb4; }
+
+.calls { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); margin-bottom: 18px; }
+.calls span { display: inline-block; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; margin: 2px 4px 2px 0; color: var(--ink-dim); }
+
+.nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--line); }
+button.btn {
+  font-family: var(--sans); font-size: 13.5px; font-weight: 550; padding: 9px 18px;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--ink); cursor: pointer;
+}
+button.btn:hover:not(:disabled) { border-color: var(--accent); background: var(--raised); }
+button.btn.primary { background: var(--accent); border-color: var(--accent); color: #0b1020; }
+button.btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
+button.btn:disabled { opacity: .35; cursor: not-allowed; }
+.hint { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <h1>SecureCode code learner</h1>
+    <p>__UNIT_COUNT__ units &middot; __FILE_COUNT__ files</p>
+  </div>
+  <div id="index"></div>
+</aside>
+
+<main>
+  <div class="topbar">
+    <div class="crumb" id="crumb"></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="counter" id="counter"></div>
+  </div>
+  <div class="reader">
+    <div id="filecard"></div>
+    <div id="unit"></div>
+    <div class="nav">
+      <button class="btn" id="prev" type="button">&larr; Back</button>
+      <button class="btn primary" id="next" type="button">Next &rarr;</button>
+      <button class="btn" id="reset" type="button">Reset progress</button>
+      <span class="hint">Arrow keys work too</span>
+    </div>
+  </div>
+</main>
+
+<script>
+const FILES = /*__DATA__*/;
+
+/* Flatten to one linear walk: file 0 unit 0, file 0 unit 1, ... */
+const WALK = [];
+FILES.forEach((f, fi) => f.units.forEach((u, ui) => WALK.push({ fi, ui, f, u })));
+
+const KEY = "securecode-code-learner";
+let at = 0;
+let seen = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (saved) { at = Math.min(saved.at || 0, WALK.length - 1); seen = new Set(saved.seen || []); }
+} catch (e) { /* private mode: carry on without persistence */ }
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ at, seen: [...seen] })); } catch (e) {}
+}
+
+const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/* Small Python/JS highlighter. Comments and strings are matched first so a
+   keyword inside either is never recoloured -- the same reason the scanner
+   itself parses instead of pattern-matching. */
+const KW = new Set(("def class return if elif else for while in not and or is None True False import from as " +
+  "try except finally raise with yield lambda pass break continue global nonlocal assert del await async " +
+  "const let var function new typeof instanceof this null undefined export default extends case switch").split(" "));
+
+function highlight(code) {
+  const out = [];
+  const re = /("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/)/g;
+  let last = 0, m;
+  while ((m = re.exec(code))) {
+    out.push(plain(code.slice(last, m.index)));
+    const tok = m[0];
+    out.push(`<span class="${tok.startsWith("#") || tok.startsWith("//") || tok.startsWith("/*") ? "c" : "s"}">${esc(tok)}</span>`);
+    last = m.index + tok.length;
+  }
+  out.push(plain(code.slice(last)));
+  return out.join("");
+}
+function plain(src) {
+  return esc(src)
+    .replace(/\b([A-Za-z_][\w]*)(?=\s*\()/g, '<span class="f">$1</span>')
+    .replace(/\b(\d+\.?\d*)\b/g, '<span class="num2">$1</span>')
+    .replace(/\b([a-z_]+)\b/g, (w) => KW.has(w) ? `<span class="k">${w}</span>` : w)
+    .replace(/(@[A-Za-z_][\w.]*)/g, '<span class="d">$1</span>');
+}
+
+function renderIndex() {
+  document.getElementById("index").innerHTML = FILES.map((f, fi) => `
+    <div class="filegroup">
+      <button class="filehead" data-file="${fi}">
+        <span class="fidx">${String(fi + 1).padStart(2, "0")}</span>
+        <span>${esc(f.title)}</span>
+        <span class="fcount">${f.units.length}</span>
+      </button>
+      <ul class="unitlist" id="ul-${fi}">
+        ${f.units.map((u, ui) => `<li><button data-fi="${fi}" data-ui="${ui}">${esc(u.title)}${u.part ? " &middot; " + u.part : ""}</button></li>`).join("")}
+      </ul>
+    </div>`).join("");
+
+  document.querySelectorAll(".filehead").forEach((b) =>
+    b.addEventListener("click", () => {
+      const fi = +b.dataset.file;
+      go(WALK.findIndex((w) => w.fi === fi));
+    }));
+  document.querySelectorAll(".unitlist button").forEach((b) =>
+    b.addEventListener("click", () => {
+      const { fi, ui } = b.dataset;
+      go(WALK.findIndex((w) => w.fi === +fi && w.ui === +ui));
+    }));
+}
+
+function render() {
+  const { f, u, fi, ui } = WALK[at];
+  const firstOfFile = ui === 0;
+
+  document.getElementById("filecard").innerHTML = firstOfFile ? `
+    <div class="filecard">
+      <div class="lab">File ${fi + 1} of ${FILES.length}</div>
+      <h2>${esc(f.title)}</h2>
+      <div class="path">${esc(f.path)} &middot; ${f.lines} lines &middot; ${f.units.length} units</div>
+      <p class="blurb">${esc(f.blurb)}</p>
+      ${f.intro ? `<p class="intro">${esc(f.intro)}</p>` : ""}
+    </div>` : "";
+
+  const lines = u.code.split("\n");
+  const body = lines.map((ln, i) =>
+    `<span class="row"><span class="n">${u.line + i}</span>${highlight(ln) || " "}</span>`).join("");
+
+  document.getElementById("unit").innerHTML = `
+    <h3 class="unit">${esc(u.title)}${u.part ? ` <span style="color:var(--ink-faint);font-size:14px">(${u.part})</span>` : ""}</h3>
+    <div class="unitmeta">
+      <span class="kind">${esc(u.kind)}</span>${esc(f.path)}:${u.line}&ndash;${u.endLine}
+    </div>
+    ${u.sig ? `<div class="sig">${esc(u.sig)}</div>` : ""}
+    ${u.doc ? `<div class="doc">${esc(u.doc)}</div>` : ""}
+    ${u.note ? `<div class="block note"><div class="lab">What this is for</div><p>${u.note}</p></div>` : ""}
+    ${u.watch && u.watch.length ? `<div class="block watch"><div class="lab">Watch for</div><ul>${u.watch.map((w) => `<li>${w}</li>`).join("")}</ul></div>` : ""}
+    <div class="codewrap">
+      <header><span>${esc(f.path)}</span><span>lines ${u.line}&ndash;${u.endLine}</span></header>
+      <pre class="code">${body}</pre>
+    </div>
+    ${u.calls && u.calls.length ? `<div class="calls">Calls: ${u.calls.map((c) => `<span>${esc(c)}()</span>`).join("")}</div>` : ""}`;
+
+  document.getElementById("crumb").innerHTML = `<b>${esc(f.title)}</b> &nbsp;/&nbsp; ${esc(u.title)}`;
+  document.getElementById("counter").textContent = `${at + 1} / ${WALK.length}  \u00b7  ${seen.size} seen`;
+  document.getElementById("bar").style.width = `${((at + 1) / WALK.length) * 100}%`;
+  document.getElementById("prev").disabled = at === 0;
+  document.getElementById("next").disabled = at === WALK.length - 1;
+
+  document.querySelectorAll(".unitlist button").forEach((b) => {
+    const match = +b.dataset.fi === fi && +b.dataset.ui === ui;
+    b.classList.toggle("on", match);
+    b.classList.toggle("seen", seen.has(`${b.dataset.fi}:${b.dataset.ui}`));
+    if (match) b.scrollIntoView({ block: "nearest" });
+  });
+  document.querySelector("main").scrollTop = 0;
+}
+
+function go(i) {
+  if (i < 0 || i >= WALK.length) return;
+  at = i;
+  seen.add(`${WALK[at].fi}:${WALK[at].ui}`);
+  save();
+  render();
+}
+
+document.getElementById("next").addEventListener("click", () => go(at + 1));
+document.getElementById("prev").addEventListener("click", () => go(at - 1));
+document.getElementById("reset").addEventListener("click", () => {
+  seen = new Set(); at = 0; save(); render();
+});
+addEventListener("keydown", (e) => {
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(at + 1); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); go(at - 1); }
+});
+
+renderIndex();
+seen.add(`${WALK[at].fi}:${WALK[at].ui}`);
+render();
+</script>
+</body>
+</html>

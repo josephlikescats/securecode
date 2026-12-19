@@ -1,0 +1,17 @@
+{
+  "origin": "human-written demo replacements; no model called",
+  "fixed": {
+    "accepted": true,
+    "reasons": [
+      "the engine re-scanned the patched file: the flow is gone, the file parses, and no other finding changed"
+    ],
+    "new_findings": []
+  },
+  "unchanged": {
+    "accepted": false,
+    "reasons": [
+      "the finding is still reported after the patch"
+    ],
+    "new_findings": []
+  }
+}

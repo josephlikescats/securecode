@@ -1,0 +1,901 @@
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
+[
+  {
+    "id": "js-archive",
+    "language": "javascript",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Archive extraction outside the target directory",
+    "invariant": "Entry names in an archive must be confined to the extraction root.",
+    "patterns": [
+      "*.extractAllTo",
+      "*.extractEntryTo",
+      "tar.x",
+      "tar.extract",
+      "unzipper.Extract"
+    ],
+    "argument_indices": [
+      -1,
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [
+      "filter",
+      "onentry"
+    ]
+  },
+  {
+    "id": "js-cmdi",
+    "language": "javascript",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "OS command injection",
+    "invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+    "patterns": [
+      "child_process.exec",
+      "child_process.execSync",
+      "cp.exec",
+      "cp.execSync",
+      "exec",
+      "execSync"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-code-exec",
+    "language": "javascript",
+    "cwe": "CWE-95",
+    "category": "injection",
+    "severity": "critical",
+    "title": "Dynamic code evaluation",
+    "invariant": "Untrusted input must never be evaluated as program code.",
+    "patterns": [
+      "eval",
+      "Function",
+      "vm.runInNewContext",
+      "vm.runInThisContext"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-deserialize",
+    "language": "javascript",
+    "cwe": "CWE-502",
+    "category": "deserialization",
+    "severity": "critical",
+    "title": "Unsafe deserialization",
+    "invariant": "A serialised payload from an untrusted source must not be able to name code to run.",
+    "patterns": [
+      "*.unserialize",
+      "funcster.deepDeserialize"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-ldap",
+    "language": "javascript",
+    "cwe": "CWE-90",
+    "category": "injection",
+    "severity": "high",
+    "title": "LDAP injection",
+    "invariant": "Untrusted input must not alter the structure of an LDAP filter.",
+    "patterns": [
+      "*.search"
+    ],
+    "argument_indices": [
+      1
+    ],
+    "requires_option": [
+      "filter"
+    ],
+    "safe_option": []
+  },
+  {
+    "id": "js-path",
+    "language": "javascript",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "Resolved paths must stay inside the approved base directory.",
+    "patterns": [
+      "*.readFile",
+      "*.readFileSync",
+      "*.createReadStream",
+      "*.sendFile",
+      "*.download"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-path-write",
+    "language": "javascript",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "Resolved paths must stay inside the approved base directory.",
+    "patterns": [
+      "*.writeFile",
+      "*.writeFileSync",
+      "*.appendFile",
+      "*.appendFileSync",
+      "*.createWriteStream",
+      "*.outputFile",
+      "*.outputFileSync",
+      "*.rename",
+      "*.renameSync",
+      "*.copyFile",
+      "*.copyFileSync",
+      "*.unlink",
+      "*.unlinkSync",
+      "*.rm",
+      "*.rmSync",
+      "*.rmdir",
+      "*.rmdirSync",
+      "*.mkdir",
+      "*.mkdirSync"
+    ],
+    "argument_indices": [
+      0,
+      1
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-redirect",
+    "language": "javascript",
+    "cwe": "CWE-601",
+    "category": "open_redirect",
+    "severity": "medium",
+    "title": "Open redirect",
+    "invariant": "Redirect targets must be restricted to an approved destination set.",
+    "patterns": [
+      "*.redirect"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-sqli",
+    "language": "javascript",
+    "cwe": "CWE-89",
+    "category": "injection",
+    "severity": "critical",
+    "title": "SQL injection",
+    "invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+    "patterns": [
+      "*.query",
+      "*.execute",
+      "knex.raw",
+      "sequelize.query"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-ssrf",
+    "language": "javascript",
+    "cwe": "CWE-918",
+    "category": "ssrf",
+    "severity": "high",
+    "title": "Server-side request forgery",
+    "invariant": "Request targets must be restricted to an approved destination set.",
+    "patterns": [
+      "axios.get",
+      "axios.post",
+      "fetch",
+      "http.get",
+      "https.get",
+      "superagent.get"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-ssti",
+    "language": "javascript",
+    "cwe": "CWE-1336",
+    "category": "ssti",
+    "severity": "critical",
+    "title": "Server-side template injection",
+    "invariant": "A template body must be program text, never a value from a request.",
+    "patterns": [
+      "handlebars.compile",
+      "Handlebars.compile",
+      "hbs.compile",
+      "ejs.render",
+      "ejs.compile",
+      "pug.render",
+      "pug.compile",
+      "nunjucks.renderString",
+      "mustache.render",
+      "Mustache.render",
+      "_.template",
+      "lodash.template"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-xss-dom",
+    "language": "javascript",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting via DOM sink",
+    "invariant": "Untrusted input must be escaped before reaching an HTML sink.",
+    "patterns": [
+      "*.innerHTML",
+      "*.outerHTML",
+      "document.write",
+      "document.writeln",
+      "*.insertAdjacentHTML"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-xss-react",
+    "language": "javascript",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting via React dangerouslySetInnerHTML",
+    "invariant": "Untrusted input must be sanitised to a safe subset before being injected as raw HTML.",
+    "patterns": [
+      "dangerouslySetInnerHTML"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-xxe",
+    "language": "javascript",
+    "cwe": "CWE-611",
+    "category": "xxe",
+    "severity": "high",
+    "title": "XML external entity expansion",
+    "invariant": "An XML parser must not resolve entities declared by untrusted input.",
+    "patterns": [
+      "libxmljs.parseXml",
+      "libxmljs.parseXmlString",
+      "libxmljs2.parseXml",
+      "libxmljs2.parseXmlString"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [
+      "noent",
+      "replaceEntities"
+    ],
+    "safe_option": []
+  },
+  {
+    "id": "py-archive",
+    "language": "python",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Archive extraction outside the target directory",
+    "invariant": "Entry names in an archive must be confined to the extraction root.",
+    "patterns": [
+      "*.extractall",
+      "*.extract"
+    ],
+    "argument_indices": [
+      -1,
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [
+      "filter",
+      "members"
+    ]
+  },
+  {
+    "id": "py-cmdi-subprocess",
+    "language": "python",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "OS command injection via shell",
+    "invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+    "patterns": [
+      "subprocess.call",
+      "subprocess.run",
+      "subprocess.Popen",
+      "subprocess.check_output",
+      "subprocess.check_call"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [
+      "shell"
+    ],
+    "safe_option": []
+  },
+  {
+    "id": "py-cmdi-system",
+    "language": "python",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "OS command injection",
+    "invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+    "patterns": [
+      "os.system",
+      "os.popen",
+      "os.execv",
+      "os.execve"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-code-exec",
+    "language": "python",
+    "cwe": "CWE-95",
+    "category": "injection",
+    "severity": "critical",
+    "title": "Dynamic code evaluation",
+    "invariant": "Untrusted input must never be evaluated as program code.",
+    "patterns": [
+      "eval",
+      "exec",
+      "compile"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-deserialize",
+    "language": "python",
+    "cwe": "CWE-502",
+    "category": "deserialization",
+    "severity": "critical",
+    "title": "Unsafe deserialization",
+    "invariant": "Serialized input must not be able to instantiate arbitrary objects.",
+    "patterns": [
+      "pickle.load",
+      "pickle.loads",
+      "marshal.load",
+      "marshal.loads",
+      "dill.loads",
+      "jsonpickle.decode"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-ldap",
+    "language": "python",
+    "cwe": "CWE-90",
+    "category": "injection",
+    "severity": "high",
+    "title": "LDAP injection",
+    "invariant": "Untrusted input must not alter the structure of an LDAP filter.",
+    "patterns": [
+      "*.search_s",
+      "*.search_st",
+      "*.search_ext_s",
+      "ldap.filter.filter_format"
+    ],
+    "argument_indices": [
+      0,
+      2
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-path",
+    "language": "python",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "Resolved paths must stay inside the approved base directory.",
+    "patterns": [
+      "open",
+      "io.open",
+      "os.remove",
+      "os.unlink",
+      "shutil.rmtree",
+      "flask.send_file",
+      "send_file"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-path-write",
+    "language": "python",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "Resolved paths must stay inside the approved base directory.",
+    "patterns": [
+      "shutil.move",
+      "shutil.copy",
+      "shutil.copyfile",
+      "shutil.copytree",
+      "os.rename",
+      "os.replace",
+      "os.mkdir",
+      "os.makedirs",
+      "os.rmdir"
+    ],
+    "argument_indices": [
+      0,
+      1
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-redirect",
+    "language": "python",
+    "cwe": "CWE-601",
+    "category": "open_redirect",
+    "severity": "medium",
+    "title": "Open redirect",
+    "invariant": "A redirect target must be restricted to an approved destination set.",
+    "patterns": [
+      "flask.redirect",
+      "redirect",
+      "django.shortcuts.redirect",
+      "HttpResponseRedirect"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-sqli",
+    "language": "python",
+    "cwe": "CWE-89",
+    "category": "injection",
+    "severity": "critical",
+    "title": "SQL injection",
+    "invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+    "patterns": [
+      "*.execute",
+      "*.executemany",
+      "*.executescript",
+      "*.raw",
+      "sqlalchemy.text"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-ssrf",
+    "language": "python",
+    "cwe": "CWE-918",
+    "category": "ssrf",
+    "severity": "high",
+    "title": "Server-side request forgery",
+    "invariant": "Request targets must be restricted to an approved destination set.",
+    "patterns": [
+      "requests.get",
+      "requests.post",
+      "requests.put",
+      "requests.delete",
+      "urllib.request.urlopen",
+      "httpx.get"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-ssti",
+    "language": "python",
+    "cwe": "CWE-1336",
+    "category": "ssti",
+    "severity": "critical",
+    "title": "Server-side template injection",
+    "invariant": "A template body must be program text, never a value from a request.",
+    "patterns": [
+      "jinja2.Template",
+      "Template",
+      "jinja2.from_string",
+      "mako.template.Template",
+      "django.template.Template"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-xss",
+    "language": "python",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting",
+    "invariant": "Untrusted input must be escaped before reaching an HTML sink.",
+    "patterns": [
+      "flask.Markup",
+      "markupsafe.Markup",
+      "Markup",
+      "render_template_string",
+      "flask.render_template_string"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-xxe",
+    "language": "python",
+    "cwe": "CWE-611",
+    "category": "xxe",
+    "severity": "high",
+    "title": "XML external entity expansion",
+    "invariant": "An XML parser must not resolve entities declared by untrusted input.",
+    "patterns": [
+      "etree.fromstring",
+      "etree.parse",
+      "lxml.etree.fromstring",
+      "lxml.etree.parse",
+      "xml.etree.ElementTree.fromstring",
+      "xml.dom.minidom.parseString",
+      "xml.sax.parseString"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [
+      "parser"
+    ]
+  },
+  {
+    "id": "py-yaml",
+    "language": "python",
+    "cwe": "CWE-502",
+    "category": "deserialization",
+    "severity": "high",
+    "title": "Unsafe YAML deserialization",
+    "invariant": "Serialized input must not be able to instantiate arbitrary objects.",
+    "patterns": [
+      "yaml.load"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [
+      "Loader",
+      "loader"
+    ]
+  }
+]
+
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py
+[CRIT] SQL injection  [CWE-89 py-sqli]
+       sql_vulnerable.py:8 in lookup_user
+         line     6  source       input  -- Process stdin
+         line     6  assign       user_id  -- assignment
+         line     8  concat       add  -- binary operation
+         line     8  sink         cursor.execute  -- argument 0 of cursor.execute
+       sink: argument 0 of cursor.execute   confidence 1.00
+       fix: Untrusted input must remain query data and must not alter SQL structure.
+
+scanned     1 files, 8 lines in 0.00s
+findings    1  (1 critical)
+gate        1 finding(s) at or above high -- failing
+
+securecode: scanning 1 file(s)
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_fixed.py
+scanned     1 files, 8 lines in 0.00s
+findings    0
+gate        nothing at or above high -- passing
+
+securecode: scanning 1 file(s)
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/unresolved.py
+[CRIT] OS command injection  [CWE-78 py-cmdi-system]  (unconfirmed source; not gating)
+       unresolved.py:6 in run_task
+         line     5  source       command  -- function parameter, caller not in this file
+         line     6  sink         os.system  -- argument 0 of os.system
+       sink: argument 0 of os.system   confidence 0.60
+       fix: Untrusted input must not be interpreted as shell syntax or commands.
+
+scanned     1 files, 6 lines in 0.00s
+findings    1  (1 critical)
+unconfirmed 1 sourced at a parameter whose caller is not in the file (not gating)
+gate        nothing at or above high -- passing
+
+securecode: scanning 1 file(s)
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/unresolved.py --include-unresolved
+[CRIT] OS command injection  [CWE-78 py-cmdi-system]  (unconfirmed source)
+       unresolved.py:6 in run_task
+         line     5  source       command  -- function parameter, caller not in this file
+         line     6  sink         os.system  -- argument 0 of os.system
+       sink: argument 0 of os.system   confidence 0.60
+       fix: Untrusted input must not be interpreted as shell syntax or commands.
+
+scanned     1 files, 6 lines in 0.00s
+findings    1  (1 critical)
+unconfirmed 1 sourced at a parameter whose caller is not in the file
+gate        1 finding(s) at or above high -- failing
+
+securecode: scanning 1 file(s)
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/cross_file/vulnerable --format json -o demo/evidence/cross-file.json
+
+securecode: scanning 3 file(s)
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/cross_file/vulnerable --no-whole-program --format json -o demo/evidence/per-file.json
+
+securecode: scanning 3 file(s)
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/cross_file/fixed
+scanned     3 files, 18 lines in 0.00s
+findings    0
+gate        nothing at or above high -- passing
+
+securecode: scanning 3 file(s)
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format json -o demo/evidence/sql-report.json
+
+securecode: scanning 1 file(s)
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format sarif -o demo/evidence/sql-report.sarif
+
+securecode: scanning 1 file(s)
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format junit -o demo/evidence/sql-report.xml
+
+securecode: scanning 1 file(s)
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format gitlab -o demo/evidence/sql-report.gitlab.json
+
+securecode: scanning 1 file(s)
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --write-baseline demo/evidence/baseline.json
+[CRIT] SQL injection  [CWE-89 py-sqli]
+       sql_vulnerable.py:8 in lookup_user
+         line     6  source       input  -- Process stdin
+         line     6  assign       user_id  -- assignment
+         line     8  concat       add  -- binary operation
+         line     8  sink         cursor.execute  -- argument 0 of cursor.execute
+       sink: argument 0 of cursor.execute   confidence 1.00
+       fix: Untrusted input must remain query data and must not alter SQL structure.
+
+scanned     1 files, 8 lines in 0.00s
+findings    1  (1 critical)
+gate        1 finding(s) at or above high -- failing
+
+securecode: scanning 1 file(s)
+securecode: wrote 1 entries to demo/evidence/baseline.json
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --baseline demo/evidence/baseline.json --baseline-audit
+[CRIT] SQL injection  [CWE-89 py-sqli]  (baselined; not gating)
+       sql_vulnerable.py:8 in lookup_user
+         line     6  source       input  -- Process stdin
+         line     6  assign       user_id  -- assignment
+         line     8  concat       add  -- binary operation
+         line     8  sink         cursor.execute  -- argument 0 of cursor.execute
+       sink: argument 0 of cursor.execute   confidence 1.00
+       fix: Untrusted input must remain query data and must not alter SQL structure.
+
+scanned     1 files, 8 lines in 0.00s
+findings    1  (1 critical)
+baselined   1 (pre-existing, not gating)
+warning     baseline audit: 1/1 entries matched, 0 stale
+gate        nothing at or above high -- passing
+
+securecode: scanning 1 file(s)
+securecode: baseline covered 1 finding(s)
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan <project>\demo\workspace\renamed_sql.py --baseline demo/evidence/baseline.json --baseline-audit
+[CRIT] SQL injection  [CWE-89 py-sqli]  (baselined; not gating)
+       renamed_sql.py:10 in lookup_user
+         line     8  source       input  -- Process stdin
+         line     8  assign       user_id  -- assignment
+         line    10  concat       add  -- binary operation
+         line    10  sink         cursor.execute  -- argument 0 of cursor.execute
+       sink: argument 0 of cursor.execute   confidence 1.00
+       fix: Untrusted input must remain query data and must not alter SQL structure.
+
+scanned     1 files, 10 lines in 0.00s
+findings    1  (1 critical)
+baselined   1 (pre-existing, not gating)
+warning     baseline audit: 1/1 entries matched, 0 stale
+gate        nothing at or above high -- passing
+
+securecode: scanning 1 file(s)
+securecode: baseline covered 1 finding(s)
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan <project>\demo\workspace\parse_error.py --format json -o demo/evidence/cli-parse-error.json
+
+securecode: scanning 1 file(s)
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/workspace/no-such-file.py
+
+securecode: C:\Users\rachi\DevSecOps\demo\workspace\no-such-file.py: no such file or directory
+
+exit: 2; expected: 2
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --baseline demo/workspace/no-such-baseline.json
+
+securecode: scanning 1 file(s)
+securecode: [Errno 2] No such file or directory: 'demo/workspace/no-such-baseline.json'
+
+exit: 2; expected: 2
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/secret_literal.py --format json -o demo/evidence/cli-secret.json
+
+securecode: scanning 1 file(s)
+
+exit: 0; expected: 0
+
+
+$ <project>\.venv\Scripts\python.exe -m src.cli.main scan <project>\demo\workspace\diff-repo --diff-base HEAD --format json -o demo/evidence/diff-report.json
+
+securecode: scanning 1 file(s)
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m pytest <project>\demo\workspace\test_generated_closure.py -q
+============================= test session starts =============================
+platform win32 -- Python 3.13.1, pytest-9.0.3, pluggy-1.6.0
+rootdir: C:\Users\rachi\DevSecOps
+configfile: pyproject.toml
+plugins: anyio-4.13.0, asyncio-1.3.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 2 items
+
+demo\workspace\test_generated_closure.py Fs                              [100%]
+
+================================== FAILURES ===================================
+_________________ test_cwe_89_cursor_execute_8_flow_is_closed _________________
+demo\workspace\test_generated_closure.py:64: in test_cwe_89_cursor_execute_8_flow_is_closed
+    assert not offending, "unfixed flow still reported: " + "; ".join(
+E   AssertionError: unfixed flow still reported: input -> cursor.execute (line 8)
+E   assert not [TaintFinding(rule_id='py-sqli', cwe='CWE-89', category='injection', severity=<Severity.CRITICAL: 'critical'>, title='...a and must not alter SQL structure.', confidence=1.0, sanitizers_seen=[], unresolved_source=False, suppressed_by=None)]
+=========================== short test summary info ===========================
+FAILED demo/workspace/test_generated_closure.py::test_cwe_89_cursor_execute_8_flow_is_closed
+======================== 1 failed, 1 skipped in 0.13s =========================
+
+
+exit: 1; expected: 1
+
+
+$ <project>\.venv\Scripts\python.exe -m pytest <project>\demo\workspace\test_generated_closure.py -q
+============================= test session starts =============================
+platform win32 -- Python 3.13.1, pytest-9.0.3, pluggy-1.6.0
+rootdir: C:\Users\rachi\DevSecOps
+configfile: pyproject.toml
+plugins: anyio-4.13.0, asyncio-1.3.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 2 items
+
+demo\workspace\test_generated_closure.py .s                              [100%]
+
+======================== 1 passed, 1 skipped in 0.05s =========================
+
+
+exit: 0; expected: 0

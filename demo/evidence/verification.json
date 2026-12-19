@@ -1,0 +1,364 @@
+{
+  "verified_at": "2026-10-11 (client date; timezone database unavailable)",
+  "git_revision": "226114afe7898887bb45560091a9b102ee17cbf8",
+  "python": "3.13.1 (tags/v3.13.1:0671451, Dec  3 2024, 19:06:28) [MSC v.1942 64 bit (AMD64)]",
+  "api_transport": "in-process TestClient; dedicated history DB",
+  "model_calls": 0,
+  "checks": [
+    {
+      "name": "rule catalogue",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "29 unique sink rules",
+      "passed": true,
+      "observed": 29
+    },
+    {
+      "name": "API health",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "api-sql-vulnerable HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-sql-vulnerable result",
+      "passed": true,
+      "observed": {
+        "findings": 1,
+        "rules": [
+          "py-sqli"
+        ]
+      }
+    },
+    {
+      "name": "api-sql-fixed HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-sql-fixed result",
+      "passed": true,
+      "observed": {
+        "findings": 0,
+        "rules": []
+      }
+    },
+    {
+      "name": "api-command-vulnerable HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-command-vulnerable result",
+      "passed": true,
+      "observed": {
+        "findings": 1,
+        "rules": [
+          "py-cmdi-system"
+        ]
+      }
+    },
+    {
+      "name": "api-command-fixed HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-command-fixed result",
+      "passed": true,
+      "observed": {
+        "findings": 0,
+        "rules": []
+      }
+    },
+    {
+      "name": "api-js-vulnerable HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-js-vulnerable result",
+      "passed": true,
+      "observed": {
+        "findings": 1,
+        "rules": [
+          "js-xss-dom"
+        ]
+      }
+    },
+    {
+      "name": "api-js-fixed HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-js-fixed result",
+      "passed": true,
+      "observed": {
+        "findings": 0,
+        "rules": []
+      }
+    },
+    {
+      "name": "api-react-vulnerable HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-react-vulnerable result",
+      "passed": true,
+      "observed": {
+        "findings": 1,
+        "rules": [
+          "js-xss-react"
+        ]
+      }
+    },
+    {
+      "name": "api-react-fixed HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-react-fixed result",
+      "passed": true,
+      "observed": {
+        "findings": 0,
+        "rules": []
+      }
+    },
+    {
+      "name": "api-secret-literal HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-secret-literal result",
+      "passed": true,
+      "observed": {
+        "findings": 1,
+        "rules": [
+          "secret-named-assign"
+        ]
+      }
+    },
+    {
+      "name": "api-secret-fixed HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "api-secret-fixed result",
+      "passed": true,
+      "observed": {
+        "findings": 0,
+        "rules": []
+      }
+    },
+    {
+      "name": "api-sanitized HTTP",
+      "passed": true,
+      "observed": 200
+    },
+    {
+      "name": "sanitizer retained as suppressed",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "parse failure is explicit in API",
+      "passed": true,
+      "observed": {
+        "status": 200,
+        "parse_ok": false
+      }
+    },
+    {
+      "name": "deterministic remediation",
+      "passed": true,
+      "observed": {
+        "rewrite": 1,
+        "guarded": 0,
+        "advisory": 0
+      }
+    },
+    {
+      "name": "suggested SQL fix rescans clean",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "API test generation",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "patch signature present",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "apply reports not implemented",
+      "passed": true,
+      "observed": 501
+    },
+    {
+      "name": "direct upload and batch respond",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "direct upload and batch do not add history",
+      "passed": true,
+      "observed": {
+        "before": 12,
+        "after": 12
+      }
+    },
+    {
+      "name": "findings history retains older issue after clean rescan",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "legacy contract uses sink location for source",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "CLI vulnerable SQL gate",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "CLI fixed SQL gate",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "unresolved does not gate by default",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "unresolved opt-in gate",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "cross-file gate",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "cross-file has confirmed flow spanning files",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "per-file loses confirmed cross-file flow",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "fixed cross-file gate",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "json report",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "sarif report",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "junit report",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "gitlab report",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "baseline creation",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "baseline suppresses gate",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "baseline survives file rename and line shift",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "parse error currently returns CLI zero",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "CLI zero still carries parse error",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "name": "missing target is scan error",
+      "passed": true,
+      "observed": 2
+    },
+    {
+      "name": "missing baseline is scan error",
+      "passed": true,
+      "observed": 2
+    },
+    {
+      "name": "CLI currently omits literal secrets",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "diff-scoped gate",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "oracle accepts closed flow",
+      "passed": true,
+      "observed": [
+        "the engine re-scanned the patched file: the flow is gone, the file parses, and no other finding changed"
+      ]
+    },
+    {
+      "name": "oracle rejects unchanged flow",
+      "passed": true,
+      "observed": [
+        "the finding is still reported after the patch"
+      ]
+    },
+    {
+      "name": "generated closure test fails before fix",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "generated closure test passes after fix",
+      "passed": true,
+      "observed": 0
+    }
+  ],
+  "all_passed": true
+}

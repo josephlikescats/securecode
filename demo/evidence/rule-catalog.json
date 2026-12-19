@@ -1,0 +1,637 @@
+[
+  {
+    "id": "js-archive",
+    "language": "javascript",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Archive extraction outside the target directory",
+    "invariant": "Entry names in an archive must be confined to the extraction root.",
+    "patterns": [
+      "*.extractAllTo",
+      "*.extractEntryTo",
+      "tar.x",
+      "tar.extract",
+      "unzipper.Extract"
+    ],
+    "argument_indices": [
+      -1,
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [
+      "filter",
+      "onentry"
+    ]
+  },
+  {
+    "id": "js-cmdi",
+    "language": "javascript",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "OS command injection",
+    "invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+    "patterns": [
+      "child_process.exec",
+      "child_process.execSync",
+      "cp.exec",
+      "cp.execSync",
+      "exec",
+      "execSync"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-code-exec",
+    "language": "javascript",
+    "cwe": "CWE-95",
+    "category": "injection",
+    "severity": "critical",
+    "title": "Dynamic code evaluation",
+    "invariant": "Untrusted input must never be evaluated as program code.",
+    "patterns": [
+      "eval",
+      "Function",
+      "vm.runInNewContext",
+      "vm.runInThisContext"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-deserialize",
+    "language": "javascript",
+    "cwe": "CWE-502",
+    "category": "deserialization",
+    "severity": "critical",
+    "title": "Unsafe deserialization",
+    "invariant": "A serialised payload from an untrusted source must not be able to name code to run.",
+    "patterns": [
+      "*.unserialize",
+      "funcster.deepDeserialize"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-ldap",
+    "language": "javascript",
+    "cwe": "CWE-90",
+    "category": "injection",
+    "severity": "high",
+    "title": "LDAP injection",
+    "invariant": "Untrusted input must not alter the structure of an LDAP filter.",
+    "patterns": [
+      "*.search"
+    ],
+    "argument_indices": [
+      1
+    ],
+    "requires_option": [
+      "filter"
+    ],
+    "safe_option": []
+  },
+  {
+    "id": "js-path",
+    "language": "javascript",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "Resolved paths must stay inside the approved base directory.",
+    "patterns": [
+      "*.readFile",
+      "*.readFileSync",
+      "*.createReadStream",
+      "*.sendFile",
+      "*.download"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-path-write",
+    "language": "javascript",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "Resolved paths must stay inside the approved base directory.",
+    "patterns": [
+      "*.writeFile",
+      "*.writeFileSync",
+      "*.appendFile",
+      "*.appendFileSync",
+      "*.createWriteStream",
+      "*.outputFile",
+      "*.outputFileSync",
+      "*.rename",
+      "*.renameSync",
+      "*.copyFile",
+      "*.copyFileSync",
+      "*.unlink",
+      "*.unlinkSync",
+      "*.rm",
+      "*.rmSync",
+      "*.rmdir",
+      "*.rmdirSync",
+      "*.mkdir",
+      "*.mkdirSync"
+    ],
+    "argument_indices": [
+      0,
+      1
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-redirect",
+    "language": "javascript",
+    "cwe": "CWE-601",
+    "category": "open_redirect",
+    "severity": "medium",
+    "title": "Open redirect",
+    "invariant": "Redirect targets must be restricted to an approved destination set.",
+    "patterns": [
+      "*.redirect"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-sqli",
+    "language": "javascript",
+    "cwe": "CWE-89",
+    "category": "injection",
+    "severity": "critical",
+    "title": "SQL injection",
+    "invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+    "patterns": [
+      "*.query",
+      "*.execute",
+      "knex.raw",
+      "sequelize.query"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-ssrf",
+    "language": "javascript",
+    "cwe": "CWE-918",
+    "category": "ssrf",
+    "severity": "high",
+    "title": "Server-side request forgery",
+    "invariant": "Request targets must be restricted to an approved destination set.",
+    "patterns": [
+      "axios.get",
+      "axios.post",
+      "fetch",
+      "http.get",
+      "https.get",
+      "superagent.get"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-ssti",
+    "language": "javascript",
+    "cwe": "CWE-1336",
+    "category": "ssti",
+    "severity": "critical",
+    "title": "Server-side template injection",
+    "invariant": "A template body must be program text, never a value from a request.",
+    "patterns": [
+      "handlebars.compile",
+      "Handlebars.compile",
+      "hbs.compile",
+      "ejs.render",
+      "ejs.compile",
+      "pug.render",
+      "pug.compile",
+      "nunjucks.renderString",
+      "mustache.render",
+      "Mustache.render",
+      "_.template",
+      "lodash.template"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-xss-dom",
+    "language": "javascript",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting via DOM sink",
+    "invariant": "Untrusted input must be escaped before reaching an HTML sink.",
+    "patterns": [
+      "*.innerHTML",
+      "*.outerHTML",
+      "document.write",
+      "document.writeln",
+      "*.insertAdjacentHTML"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-xss-react",
+    "language": "javascript",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting via React dangerouslySetInnerHTML",
+    "invariant": "Untrusted input must be sanitised to a safe subset before being injected as raw HTML.",
+    "patterns": [
+      "dangerouslySetInnerHTML"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "js-xxe",
+    "language": "javascript",
+    "cwe": "CWE-611",
+    "category": "xxe",
+    "severity": "high",
+    "title": "XML external entity expansion",
+    "invariant": "An XML parser must not resolve entities declared by untrusted input.",
+    "patterns": [
+      "libxmljs.parseXml",
+      "libxmljs.parseXmlString",
+      "libxmljs2.parseXml",
+      "libxmljs2.parseXmlString"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [
+      "noent",
+      "replaceEntities"
+    ],
+    "safe_option": []
+  },
+  {
+    "id": "py-archive",
+    "language": "python",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Archive extraction outside the target directory",
+    "invariant": "Entry names in an archive must be confined to the extraction root.",
+    "patterns": [
+      "*.extractall",
+      "*.extract"
+    ],
+    "argument_indices": [
+      -1,
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [
+      "filter",
+      "members"
+    ]
+  },
+  {
+    "id": "py-cmdi-subprocess",
+    "language": "python",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "OS command injection via shell",
+    "invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+    "patterns": [
+      "subprocess.call",
+      "subprocess.run",
+      "subprocess.Popen",
+      "subprocess.check_output",
+      "subprocess.check_call"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [
+      "shell"
+    ],
+    "safe_option": []
+  },
+  {
+    "id": "py-cmdi-system",
+    "language": "python",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "OS command injection",
+    "invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+    "patterns": [
+      "os.system",
+      "os.popen",
+      "os.execv",
+      "os.execve"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-code-exec",
+    "language": "python",
+    "cwe": "CWE-95",
+    "category": "injection",
+    "severity": "critical",
+    "title": "Dynamic code evaluation",
+    "invariant": "Untrusted input must never be evaluated as program code.",
+    "patterns": [
+      "eval",
+      "exec",
+      "compile"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-deserialize",
+    "language": "python",
+    "cwe": "CWE-502",
+    "category": "deserialization",
+    "severity": "critical",
+    "title": "Unsafe deserialization",
+    "invariant": "Serialized input must not be able to instantiate arbitrary objects.",
+    "patterns": [
+      "pickle.load",
+      "pickle.loads",
+      "marshal.load",
+      "marshal.loads",
+      "dill.loads",
+      "jsonpickle.decode"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-ldap",
+    "language": "python",
+    "cwe": "CWE-90",
+    "category": "injection",
+    "severity": "high",
+    "title": "LDAP injection",
+    "invariant": "Untrusted input must not alter the structure of an LDAP filter.",
+    "patterns": [
+      "*.search_s",
+      "*.search_st",
+      "*.search_ext_s",
+      "ldap.filter.filter_format"
+    ],
+    "argument_indices": [
+      0,
+      2
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-path",
+    "language": "python",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "Resolved paths must stay inside the approved base directory.",
+    "patterns": [
+      "open",
+      "io.open",
+      "os.remove",
+      "os.unlink",
+      "shutil.rmtree",
+      "flask.send_file",
+      "send_file"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-path-write",
+    "language": "python",
+    "cwe": "CWE-22",
+    "category": "path_traversal",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "Resolved paths must stay inside the approved base directory.",
+    "patterns": [
+      "shutil.move",
+      "shutil.copy",
+      "shutil.copyfile",
+      "shutil.copytree",
+      "os.rename",
+      "os.replace",
+      "os.mkdir",
+      "os.makedirs",
+      "os.rmdir"
+    ],
+    "argument_indices": [
+      0,
+      1
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-redirect",
+    "language": "python",
+    "cwe": "CWE-601",
+    "category": "open_redirect",
+    "severity": "medium",
+    "title": "Open redirect",
+    "invariant": "A redirect target must be restricted to an approved destination set.",
+    "patterns": [
+      "flask.redirect",
+      "redirect",
+      "django.shortcuts.redirect",
+      "HttpResponseRedirect"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-sqli",
+    "language": "python",
+    "cwe": "CWE-89",
+    "category": "injection",
+    "severity": "critical",
+    "title": "SQL injection",
+    "invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+    "patterns": [
+      "*.execute",
+      "*.executemany",
+      "*.executescript",
+      "*.raw",
+      "sqlalchemy.text"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-ssrf",
+    "language": "python",
+    "cwe": "CWE-918",
+    "category": "ssrf",
+    "severity": "high",
+    "title": "Server-side request forgery",
+    "invariant": "Request targets must be restricted to an approved destination set.",
+    "patterns": [
+      "requests.get",
+      "requests.post",
+      "requests.put",
+      "requests.delete",
+      "urllib.request.urlopen",
+      "httpx.get"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-ssti",
+    "language": "python",
+    "cwe": "CWE-1336",
+    "category": "ssti",
+    "severity": "critical",
+    "title": "Server-side template injection",
+    "invariant": "A template body must be program text, never a value from a request.",
+    "patterns": [
+      "jinja2.Template",
+      "Template",
+      "jinja2.from_string",
+      "mako.template.Template",
+      "django.template.Template"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-xss",
+    "language": "python",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting",
+    "invariant": "Untrusted input must be escaped before reaching an HTML sink.",
+    "patterns": [
+      "flask.Markup",
+      "markupsafe.Markup",
+      "Markup",
+      "render_template_string",
+      "flask.render_template_string"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": []
+  },
+  {
+    "id": "py-xxe",
+    "language": "python",
+    "cwe": "CWE-611",
+    "category": "xxe",
+    "severity": "high",
+    "title": "XML external entity expansion",
+    "invariant": "An XML parser must not resolve entities declared by untrusted input.",
+    "patterns": [
+      "etree.fromstring",
+      "etree.parse",
+      "lxml.etree.fromstring",
+      "lxml.etree.parse",
+      "xml.etree.ElementTree.fromstring",
+      "xml.dom.minidom.parseString",
+      "xml.sax.parseString"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [
+      "parser"
+    ]
+  },
+  {
+    "id": "py-yaml",
+    "language": "python",
+    "cwe": "CWE-502",
+    "category": "deserialization",
+    "severity": "high",
+    "title": "Unsafe YAML deserialization",
+    "invariant": "Serialized input must not be able to instantiate arbitrary objects.",
+    "patterns": [
+      "yaml.load"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [
+      "Loader",
+      "loader"
+    ]
+  }
+]

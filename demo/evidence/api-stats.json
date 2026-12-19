@@ -1,0 +1,28 @@
+{
+  "total_scans": 12,
+  "scans_not_parsed": 1,
+  "vulnerabilities_found": 5,
+  "lines_scanned": 71,
+  "mean_scan_time_ms": 8.2,
+  "by_severity": {
+    "critical": 2,
+    "high": 3,
+    "medium": 0,
+    "low": 0,
+    "info": 0
+  },
+  "by_category": {
+    "injection": 2,
+    "sensitive_data": 1,
+    "xss": 2
+  },
+  "by_cwe": {
+    "CWE-79": 2,
+    "CWE-78": 1,
+    "CWE-798": 1,
+    "CWE-89": 1
+  },
+  "engine": "taint-ast",
+  "tests_generated": 1,
+  "fixes_applied": 0
+}
