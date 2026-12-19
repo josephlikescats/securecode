@@ -134,6 +134,9 @@ async def lifespan(app: FastAPI):
 
 
 # Create FastAPI app
+# The HTTP surface. Everything here is a thin wrapper: the analysis lives in
+# src/analysis and the decision logic in src/cli, so the API and the command
+# line can never disagree about what a finding is or whether it gates.
 app = FastAPI(
     title="SecureCode AI",
     description="AI-Driven DevSecOps Platform for automated security testing",
@@ -155,6 +158,9 @@ DEFAULT_CORS_ORIGINS = ",".join(
     for port in (5173, 4173, 3000)
     for host in ("localhost", "127.0.0.1")
 )
+# Browser access is explicit rather than wildcarded. A scanner accepts source
+# code by POST, so an open CORS policy would let any page a developer visits
+# read code out of their editor through this endpoint.
 cors_origins = [
     origin.strip()
     for origin in os.getenv("CORS_ALLOWED_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
@@ -335,6 +341,9 @@ async def root():
 
 
 @app.get("/health", tags=["Health"], response_model=HealthResponse)
+# Liveness plus capability. The dashboard reads `engine` and `languages` from
+# here to show what is actually loaded, rather than asserting it in the UI and
+# drifting when the backend changes.
 async def health_check():
     """Health check endpoint."""
     # Do not import optional heavy libraries in a health check.
@@ -360,6 +369,11 @@ async def health_check():
 
 
 @app.post("/api/v1/scan", tags=["Scanner"], response_model=ScanResponse)
+# The primary endpoint: one file in, findings plus fingerprints out.
+#
+# Returns `parse_ok` and `error` alongside the findings so a caller can tell
+# "nothing dangerous here" from "this did not parse". Collapsing those two
+# into an empty list is the single easiest way for a security tool to lie.
 async def scan_code(
     request: ScanRequest,
 ):
@@ -617,6 +631,9 @@ def _infer_language(code: str) -> Optional[str]:
 
 
 @app.post("/api/v1/fix/suggest", tags=["Remediation"])
+# Remediation advice for findings the caller already has. Deliberately a
+# separate call from scanning: a suggestion is slower to produce and is not
+# needed to decide whether a build passes.
 async def suggest_fixes(request: RemediationRequest):
     """Generate a concrete fix for each finding in the supplied source.
 
@@ -686,6 +703,13 @@ async def suggest_fixes(request: RemediationRequest):
 
 
 @app.post("/api/v1/fix/apply", tags=["Remediation"], status_code=501)
+# Returns 501, on purpose, and this is a design decision rather than an
+# unfinished feature.
+#
+# Writing a generated patch into someone's working tree means a static
+# analyser edits code it may have misunderstood. A suggestion is for a human
+# to read and accept. The CLI's --repair goes further only because the engine
+# verifies the patch first, and even then it writes nothing.
 async def apply_fix(request: ApplyFixRequest):
     """Not implemented.
 
@@ -769,6 +793,9 @@ async def scan_file(
 
 
 @app.post("/api/v1/scan/project", tags=["Scanner"])
+# Multi-file upload. Each file is analysed on its own, so a flow whose source
+# and sink are in different files is not found here; whole-program analysis is
+# a CLI capability because it needs the project on disk, not a set of uploads.
 async def scan_project(
     files: list[UploadFile] = File(...),
     language: str = "python"
@@ -864,6 +891,11 @@ async def scan_project(
 # ================== GitHub Repository Scanning Endpoints ==================
 
 @app.post("/api/v1/scan/github", tags=["GitHub"], response_model=GitHubScanResponse)
+# Clone a public repository, analyse it, discard it.
+#
+# Read-only by design: no token is required, nothing is written back, and the
+# clone is removed afterwards. Giving this endpoint write access would mean
+# the service holds a credential that can modify other people's repositories.
 async def scan_github_repository(request: GitHubScanRequest):
     """Scan a GitHub repository for vulnerabilities.
     
@@ -1172,6 +1204,9 @@ async def get_findings(limit: int = 200, scans: int = 50, group: bool = True):
 
 
 @app.get("/api/v1/stats", tags=["Statistics"])
+# Aggregates over the scans this process has run. Backed by the in-memory
+# history, so the figures are real but reset when the server restarts -- which
+# is why the dashboard reads them live rather than caching them.
 async def get_stats():
     """Aggregate statistics over the scans this process has run."""
     stats = scan_history.stats()

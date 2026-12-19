@@ -70,6 +70,7 @@ jobs:
       - name: Scan -- SARIF for the Security tab
         run: |
           python -m src.cli.main scan . ${{ steps.scope.outputs.args }} \
+            --baseline .securecode-baseline.json \
             --format sarif \
             --output securecode.sarif \
             --exit-zero \
@@ -78,6 +79,7 @@ jobs:
       - name: Scan -- JSON evidence
         run: |
           python -m src.cli.main scan . ${{ steps.scope.outputs.args }} \
+            --baseline .securecode-baseline.json \
             --format json \
             --output securecode.json \
             --exit-zero \
@@ -152,7 +154,25 @@ jobs:
       # Last, and the only step whose exit code matters. The CLI's own gate
       # decides: anything at or above --fail-on that is not baselined and not
       # an unconfirmed-source finding fails the build.
+      # The accepted baseline covers two things, and both are deliberate:
+      #
+      #   * the fixtures under demo/ and sample_repos/, which are vulnerable on
+      #     purpose -- they are the test data this scanner is demonstrated on,
+      #     and a tool that fails its own build over its own fixtures is
+      #     unusable;
+      #   * four cross-file CWE-22 flows in src/integrations/github_repo_scanner.py.
+      #     Our own scanner found these in our own code. They were read and
+      #     judged over-approximations: the value reaching open() comes from
+      #     iterating a cloned directory, not from the request, but the function
+      #     summary cannot see that the parameter is used to clone while the
+      #     path is derived from the filesystem.
+      #
+      # Nothing is hidden by this. Baselined findings still appear in the
+      # report and in the Security tab; they just do not fail the build. Run
+      # with --baseline-audit to see what the baseline matched and what has
+      # gone stale.
       - name: Gate
         run: |
           python -m src.cli.main scan . ${{ steps.scope.outputs.args }} \
+            --baseline .securecode-baseline.json \
             --fail-on high

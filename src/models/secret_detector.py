@@ -34,6 +34,9 @@ from src.analysis.secrets import scan_secrets
 logger = logging.getLogger(__name__)
 
 
+# Never print a credential in full, even one we are reporting as leaked.
+# A scanner's own output gets pasted into tickets, chat and CI logs, so
+# echoing the secret verbatim would spread it further than the commit did.
 def redact(value: str, keep: int = 2) -> str:
     """A preview that identifies a literal without reproducing it."""
     if not value:
@@ -44,6 +47,8 @@ def redact(value: str, keep: int = 2) -> str:
 
 
 @dataclass
+# A credential found in source. `evidence` is always redacted; the line
+# number is what a human needs to go and rotate it.
 class SecretFinding:
     """A detected hardcoded credential.
 
@@ -62,6 +67,13 @@ class SecretFinding:
     name: str = ""
 
 
+# Pattern matching over text, and the one place in this project where that
+# is the right tool: a committed credential is a lexical property, not a data
+# flow, so there is nothing to trace.
+#
+# The richer, parse-tree-based implementation lives in
+# src/analysis/secrets.py and is what the CLI and API use. This class is the
+# older, simpler path retained for the API's dedicated secrets endpoint.
 class SecretDetector:
     """Detects hardcoded secrets and credentials from the parse tree."""
 
