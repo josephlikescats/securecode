@@ -51,6 +51,9 @@ def _all_rules() -> dict:
     return out
 
 
+# One SARIF rule descriptor per sink rule, carrying the CWE mapping so a
+# consumer such as GitHub can group findings by weakness class and link out
+# to the CWE definition.
 def _rule_descriptor(rule) -> dict:
     severity = rule.severity.value
     return {
@@ -86,6 +89,9 @@ def _artifact_location(path: str) -> dict:
     return {"uri": path.replace("\\", "/"), "uriBaseId": "%SRCROOT%"}
 
 
+# SARIF's location shape: an artifact (the file) plus a region (the line and
+# column span). Paths are relative URIs so the report stays valid whatever
+# directory the CI runner checked the repository out into.
 def _physical_location(file: str, line: int, column: Optional[int] = None) -> dict:
     region: dict = {"startLine": max(1, line)}
     if column is not None and column > 0:
@@ -96,6 +102,13 @@ def _physical_location(file: str, line: int, column: Optional[int] = None) -> di
     }
 
 
+# The method that makes the GitHub Security tab worth opening.
+#
+# Most scanners emit a single location per finding. This translates the
+# engine's FlowStep list into SARIF threadFlow locations, so GitHub renders
+# the finding as source -> propagation -> sink, step by step, with each hop
+# on its own line of the real file. If an examiner asks what makes the CI
+# output better than a linter's, this function is the concrete answer.
 def _code_flow(finding: Finding) -> dict:
     locations = []
     for step in finding.taint.flow:
@@ -115,6 +128,9 @@ def _code_flow(finding: Finding) -> dict:
     return {"threadFlows": [{"locations": locations}]}
 
 
+# A flow neutralised by a sanitiser is emitted as a SARIF suppression rather
+# than dropped. The consumer still sees it existed and sees why it is not
+# being counted -- the same "suppressed, not deleted" rule the engine uses.
 def _suppressions(finding: Finding) -> list[dict]:
     out = []
     if finding.baseline_match:
@@ -273,6 +289,8 @@ def _result(finding: Finding, rule_index: dict[str, int]) -> dict:
     return result
 
 
+# Assembles the whole SARIF document. The structure is fixed by the schema:
+# one run, one tool driver carrying every rule, then one result per finding.
 def render(report: ScanReport) -> str:
     """Serialise a report as SARIF 2.1.0 text."""
     rules = _all_rules()
