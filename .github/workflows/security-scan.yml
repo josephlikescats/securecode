@@ -1,24 +1,46 @@
 name: Security Scan
 
+# What this demonstrates
+# ---------------------
+# A developer pushes code. Before anyone reviews it, the scanner runs, traces
+# untrusted input to dangerous uses, writes machine-readable evidence, comments
+# on the pull request, and fails the build if a new high-or-worse flow was
+# introduced. Nobody has to remember to run anything.
+#
+# Three scans run, deliberately. Each is a couple of seconds, and the last one
+# owns the verdict: the CLI's own gate decides pass/fail, so this workflow never
+# re-implements gating logic that could drift from the tool.
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
   pull-requests: write
-  issues: write
+  # Required to publish SARIF to the repository's Security tab.
+  security-events: write
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   security-scan:
-    name: Run Security Scan
+    name: SecureCode taint scan
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Check out the code
         uses: actions/checkout@v4
+        with:
+          # --diff-base needs history to find the fork point with the base
+          # branch. A shallow clone has no fork point and the scan would fall
+          # back to scanning everything.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -26,194 +48,111 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: Install dependencies
+      - name: Install SecureCode
         run: |
           python -m pip install --upgrade pip
           pip install -e .
 
-      - name: Run security scan
+      # On a pull request only the changed files gate. That is the behaviour a
+      # team actually wants: you are answerable for what you touched, not for
+      # the backlog you inherited. The report states the scope either way.
+      - name: Work out the scan scope
+        id: scope
         run: |
-          python <<'PY'
-          import asyncio
-          import json
-          import os
-          from pathlib import Path
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "args=--diff-base origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+            echo "label=changed files on this pull request" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=" >> "$GITHUB_OUTPUT"
+            echo "label=the whole repository" >> "$GITHUB_OUTPUT"
+          fi
 
-          from src.models.attack_fingerprint import AttackFingerprintGenerator
-          from src.models.vulnerability_detector import VulnerabilityDetector
+      - name: Scan -- SARIF for the Security tab
+        run: |
+          python -m src.cli.main scan . ${{ steps.scope.outputs.args }} \
+            --format sarif \
+            --output securecode.sarif \
+            --exit-zero \
+            --quiet
 
-          SKIP_DIRS = {
-              ".git",
-              ".pytest_cache",
-              ".venv",
-              "__pycache__",
-              "dist",
-              "node_modules",
-              "tests",
-              "venv",
-          }
-          SKIP_FILES = {
-              "src/models/remediation_suggester.py",
-              "src/models/test_generator.py",
-              "src/models/vulnerability_detector.py",
-              "test_api.py",
-              "test_scan.py",
-          }
+      - name: Scan -- JSON evidence
+        run: |
+          python -m src.cli.main scan . ${{ steps.scope.outputs.args }} \
+            --format json \
+            --output securecode.json \
+            --exit-zero \
+            --quiet
 
-          SEVERITIES = ("critical", "high", "medium", "low", "info")
-          EXTENSIONS = {
-              ".py": "python",
-              ".js": "javascript",
-              ".jsx": "javascript",
-              ".ts": "typescript",
-              ".tsx": "typescript",
-          }
-
-          async def main():
-              detector = VulnerabilityDetector()
-              detector._is_loaded = True
-              fingerprint_generator = AttackFingerprintGenerator()
-
-              findings = []
-              for root, dirs, files in os.walk("."):
-                  dirs[:] = [directory for directory in dirs if directory not in SKIP_DIRS]
-                  for filename in files:
-                      path = Path(root, filename)
-                      normalized_path = str(path).replace("\\", "/").removeprefix("./")
-                      if normalized_path in SKIP_FILES or filename.startswith("test_"):
-                          continue
-
-                      language = EXTENSIONS.get(path.suffix)
-                      if not language:
-                          continue
-
-                      try:
-                          code = path.read_text(encoding="utf-8", errors="ignore")
-                      except OSError:
-                          continue
-
-                      if not code.strip():
-                          continue
-
-                      for finding in await detector.detect(code, language, str(path)):
-                          fingerprint = fingerprint_generator.generate(
-                              finding,
-                              code=code,
-                              file_path=normalized_path,
-                          ).to_dict()
-                          findings.append(
-                              {
-                                  "file": normalized_path,
-                                  "line": finding.line_number,
-                                  "severity": finding.severity.value,
-                                  "title": finding.title,
-                                  "cwe": finding.cwe_id,
-                                  "confidence": finding.confidence,
-                                  "fingerprint": fingerprint,
-                              }
-                          )
-
-              by_severity = {
-                  severity: sum(1 for finding in findings if finding["severity"] == severity)
-                  for severity in SEVERITIES
-              }
-              results = {
-                  "total_findings": len(findings),
-                  "by_severity": by_severity,
-                  "findings": findings[:50],
-              }
-
-              Path("security-scan-results.json").write_text(
-                  json.dumps(results, indent=2),
-                  encoding="utf-8",
-              )
-
-              lines = [
-                  "## Security Scan Results",
-                  "",
-                  "| Severity | Count |",
-                  "| --- | ---: |",
-                  f"| Critical | {by_severity['critical']} |",
-                  f"| High | {by_severity['high']} |",
-                  f"| Medium | {by_severity['medium']} |",
-                  f"| Low | {by_severity['low']} |",
-                  f"| Info | {by_severity['info']} |",
-                  f"| **Total** | **{len(findings)}** |",
-                  "",
-              ]
-
-              if findings:
-                  lines.extend(
-                      [
-                          "### Top Findings",
-                          "",
-                          "| Severity | File | Line | Finding | CWE |",
-                          "| --- | --- | ---: | --- | --- |",
-                      ]
-                  )
-                  for finding in findings[:20]:
-                      title = finding["title"].replace("|", "\\|")
-                      lines.append(
-                          "| {severity} | `{file}` | {line} | {title} | {cwe} |".format(
-                              severity=finding["severity"],
-                              file=finding["file"],
-                              line=finding["line"],
-                              title=title,
-                              cwe=finding["cwe"] or "",
-                          )
-                      )
-              else:
-                  lines.append("No findings detected.")
-
-              Path("security-scan-summary.md").write_text(
-                  "\n".join(lines) + "\n",
-                  encoding="utf-8",
-              )
-
-          asyncio.run(main())
-          PY
-
-      - name: Add scan summary
-        if: always()
-        run: cat security-scan-summary.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload scan results
-        if: always()
-        uses: actions/upload-artifact@v4
+      # SARIF carries the taint path as codeFlows, so GitHub renders each
+      # finding as source -> propagation -> sink rather than a bare line number.
+      - name: Publish findings to the Security tab
+        if: always() && hashFiles('securecode.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
         with:
-          name: security-scan-results
-          path: |
-            security-scan-results.json
-            security-scan-summary.md
-          retention-days: 30
+          sarif_file: securecode.sarif
+          category: securecode
 
-      - name: Comment on pull request
-        if: github.event_name == 'pull_request'
+      - name: Build the human summary
+        if: always() && hashFiles('securecode.json') != ''
+        run: |
+          python .github/scripts/scan_summary.py \
+            securecode.json \
+            --scope "${{ steps.scope.outputs.label }}" \
+            --output scan-summary.md
+          cat scan-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the pull request
+        if: github.event_name == 'pull_request' && hashFiles('scan-summary.md') != ''
         uses: actions/github-script@v7
         with:
           script: |
             const fs = require('fs');
-            const body = fs.readFileSync('security-scan-summary.md', 'utf8');
-            await github.rest.issues.createComment({
+            const body = fs.readFileSync('scan-summary.md', 'utf8');
+            const marker = '<!-- securecode-scan -->';
+
+            // Update the existing comment instead of stacking a new one on
+            // every push, so the thread stays readable.
+            const { data: comments } = await github.rest.issues.listComments({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body,
             });
+            const existing = comments.find(
+              (comment) => comment.user.type === 'Bot' && comment.body.includes(marker)
+            );
 
-      - name: Fail on critical findings
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: securecode-evidence
+          path: |
+            securecode.sarif
+            securecode.json
+            scan-summary.md
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Last, and the only step whose exit code matters. The CLI's own gate
+      # decides: anything at or above --fail-on that is not baselined and not
+      # an unconfirmed-source finding fails the build.
+      - name: Gate
         run: |
-          python <<'PY'
-          import json
-          import sys
-
-          with open("security-scan-results.json", encoding="utf-8") as file:
-              results = json.load(file)
-
-          critical = results["by_severity"].get("critical", 0)
-          if critical:
-              print(f"Found {critical} critical security finding(s).")
-              sys.exit(1)
-
-          print("No critical security findings detected.")
-          PY
+          python -m src.cli.main scan . ${{ steps.scope.outputs.args }} \
+            --fail-on high
