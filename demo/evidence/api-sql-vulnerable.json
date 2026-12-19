@@ -1,0 +1,120 @@
+{
+  "request": {
+    "code": "# DEMO SOURCE ONLY: scan this file; do not run it.\nimport sqlite3\n\n\ndef lookup_user():\n    user_id = input(\"User ID: \")\n    cursor = sqlite3.connect(\":memory:\").cursor()\n    cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)\n",
+    "language": "python",
+    "file_path": "demo/fixtures/python/sql_vulnerable.py"
+  },
+  "response": {
+    "scan_id": "e6111ec1-84fd-453e-b54e-0f5e7c8462da",
+    "file_path": "demo/fixtures/python/sql_vulnerable.py",
+    "language": "python",
+    "findings": [
+      {
+        "id": "py-sqli_8",
+        "category": "injection",
+        "severity": "critical",
+        "title": "SQL injection",
+        "description": "Untrusted input from input (line 6) reaches argument 0 of cursor.execute (line 8) in lookup_user, via source -> assign -> concat -> sink.",
+        "code_snippet": "cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)",
+        "line_number": 8,
+        "cwe_id": "CWE-89",
+        "confidence": 1.0,
+        "remediation": "Pass the untrusted value as a bound parameter rather than building it into the statement:\n    cur.execute(\"SELECT * FROM users WHERE id = %s\", (user_id,))\nThe driver then sends it as data, so it cannot alter the query.",
+        "references": [
+          "https://cwe.mitre.org/data/definitions/89.html",
+          "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        ],
+        "source": "taint",
+        "rule_id": "py-sqli",
+        "source_line": 6,
+        "source_symbol": "input",
+        "sink_line": 8,
+        "sink_callee": "cursor.execute",
+        "sink_arg_index": 0,
+        "flow": [
+          {
+            "kind": "source",
+            "symbol": "input",
+            "line": 6,
+            "detail": "Process stdin"
+          },
+          {
+            "kind": "assign",
+            "symbol": "user_id",
+            "line": 6,
+            "detail": "assignment"
+          },
+          {
+            "kind": "concat",
+            "symbol": "add",
+            "line": 8,
+            "detail": "binary operation"
+          },
+          {
+            "kind": "sink",
+            "symbol": "cursor.execute",
+            "line": 8,
+            "detail": "argument 0 of cursor.execute"
+          }
+        ],
+        "function_name": "lookup_user",
+        "offset_in_function": 3,
+        "function_body_hash": "b8e9a4ed7df89673",
+        "sanitizers_seen": [],
+        "file_path": "demo/fixtures/python/sql_vulnerable.py",
+        "invariant": "Untrusted input must remain query data and must not alter SQL structure."
+      }
+    ],
+    "fingerprints": [
+      {
+        "fingerprint_id": "af_ef3d0c7eb4ff10b3",
+        "vulnerability_id": "py-sqli_8",
+        "finding_id": "py-sqli_8",
+        "source_location": {
+          "file_path": "demo/fixtures/python/sql_vulnerable.py",
+          "line": 8,
+          "description": "untrusted input represented by the finding"
+        },
+        "sink_location": {
+          "file_path": "demo/fixtures/python/sql_vulnerable.py",
+          "line": 8,
+          "description": "cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)"
+        },
+        "data_flow_path": [
+          "source: untrusted input near demo/fixtures/python/sql_vulnerable.py:8",
+          "propagation: cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)",
+          "sink: SQL injection at demo/fixtures/python/sql_vulnerable.py:8"
+        ],
+        "vulnerability_type": "sql_injection",
+        "security_invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+        "patch_diff_signature": "unavailable",
+        "attack_type": "sql_injection",
+        "malicious_inputs": [
+          "' OR '1'='1",
+          "'; DROP TABLE users; --"
+        ],
+        "benign_inputs": [
+          "42",
+          "alice@example.com"
+        ],
+        "expected_pre_patch_behavior": "A malicious sql_injection input reaches the vulnerable sink and may be interpreted unsafely.",
+        "expected_post_patch_behavior": "After a future patch, malicious inputs are blocked or neutralized; benign inputs remain valid. Treat input as data: no additional query clauses execute and valid lookups still work.",
+        "expected_safe_behavior": "Treat input as data: no additional query clauses execute and valid lookups still work.",
+        "verification_steps": [
+          "Run the vulnerable path with every malicious input and verify it is rejected or neutralized.",
+          "Run the same path with every benign input and verify its expected result is preserved.",
+          "Re-scan the patched code and confirm the invariant holds and this finding is absent."
+        ],
+        "confidence": 0.9
+      }
+    ],
+    "scan_time_ms": 1.844200014602393,
+    "lines_scanned": 8,
+    "has_issues": true,
+    "functions_analyzed": 1,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 0,
+    "scanned_at": "2026-10-16T08:19:53.981882"
+  }
+}

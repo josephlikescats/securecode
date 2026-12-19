@@ -34,6 +34,8 @@ from typing import Iterable, Optional
 
 from src.report.model import Finding
 
+# Bumped when the on-disk shape changes incompatibly, so an old baseline is
+# rejected with a clear message instead of silently matching nothing.
 FORMAT_VERSION = 1
 
 
@@ -63,6 +65,11 @@ class BaselineEntry:
 
 
 @dataclass
+# A set of findings a team has accepted and does not want to fail builds on.
+#
+# The point of a baseline is adoption: pointing this scanner at an existing
+# codebase typically surfaces a backlog nobody can fix that afternoon. Without
+# a way to accept it, the tool gets switched off on day one.
 class Baseline:
     entries: dict[str, BaselineEntry]
     created_at: str = ""
@@ -94,6 +101,11 @@ class Baseline:
             source=source,
         )
 
+    # Matching is by the finding's position-free stable key -- rule, sink
+    # callee, argument index, enclosing function, source symbol -- and not by
+    # file and line. Reformatting a file therefore does not invalidate the
+    # whole baseline, which is the same property the fingerprint study is
+    # about.
     def covers(self, finding: Finding) -> Optional[str]:
         entry = self.entries.get(finding.key)
         if entry is None:
@@ -183,6 +195,13 @@ def write(baseline: Baseline, path: str) -> None:
         handle.write(baseline.to_json())
 
 
+# What the baseline actually did: what it matched, which entries are stale
+# because the code moved on, and where one entry is covering several findings.
+#
+# That last case is the known limit of position-free identity: two sinks of
+# the same callee in one scope collapse to one key, so accepting one accepts
+# the other. It is reported rather than hidden, because a baseline that
+# quietly suppresses more than you agreed to is worse than no baseline.
 def audit(baseline: Baseline, findings: Iterable[Finding]) -> dict:
     """What the baseline is doing to this run.
 

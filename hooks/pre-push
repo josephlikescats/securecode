@@ -1,0 +1,81 @@
+#!/bin/sh
+#
+# SecureCode pre-push hook.
+#
+# Runs the scanner over the commits you are about to push and refuses the push
+# if any of them introduces a confirmed high-or-critical flow. This is the same
+# gate CI runs, just several minutes earlier: the point of a pre-push hook is
+# that you find out before your teammates and the pipeline do.
+#
+# Install into any repository:
+#
+#     securecode-install-hook            # from this repository
+#     # or by hand, from the target repository's root:
+#     cp /path/to/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+#
+# Skip it once, when you know what you are doing:
+#
+#     git push --no-verify
+#
+# Configure it per repository:
+#
+#     git config securecode.failon critical   # default: high
+#     git config securecode.enabled false     # turn it off without uninstalling
+
+set -u
+
+if [ "$(git config --get securecode.enabled || echo true)" = "false" ]; then
+    exit 0
+fi
+
+if ! command -v securecode >/dev/null 2>&1; then
+    echo "securecode: command not found; skipping the pre-push scan." >&2
+    echo "            install it with: pip install -e /path/to/SecureCode" >&2
+    exit 0
+fi
+
+FAIL_ON="$(git config --get securecode.failon || echo high)"
+REMOTE="${1:-origin}"
+ZERO="0000000000000000000000000000000000000000"
+STATUS=0
+
+# git feeds one line per ref being pushed on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
+    # Branch deletion: nothing to scan.
+    [ "$LOCAL_SHA" = "$ZERO" ] && continue
+
+    if [ "$REMOTE_SHA" = "$ZERO" ]; then
+        # A new branch the remote has never seen. Compare against the default
+        # branch rather than scanning the entire history of the repository.
+        BASE="$(git rev-parse --verify --quiet "$REMOTE/HEAD" 2>/dev/null \
+                || git rev-parse --verify --quiet "$REMOTE/main" 2>/dev/null \
+                || git rev-parse --verify --quiet "$REMOTE/master" 2>/dev/null)"
+        if [ -z "$BASE" ]; then
+            echo "securecode: no remote base branch found; scanning the working tree."
+            securecode scan . --fail-on "$FAIL_ON" || STATUS=1
+            continue
+        fi
+    else
+        BASE="$REMOTE_SHA"
+    fi
+
+    echo "securecode: scanning changes on $(basename "$LOCAL_REF") since $(git rev-parse --short "$BASE")"
+    securecode scan . --diff-base "$BASE" --fail-on "$FAIL_ON" || STATUS=1
+done
+
+if [ "$STATUS" -ne 0 ]; then
+    cat >&2 <<'MESSAGE'
+
+securecode: push refused.
+
+  A change you are about to push introduces a flow from untrusted input to a
+  dangerous operation. The trace above shows where the value enters and where
+  it arrives.
+
+  Fix it, or if this is a false positive or accepted risk:
+      git push --no-verify
+MESSAGE
+fi
+
+exit "$STATUS"

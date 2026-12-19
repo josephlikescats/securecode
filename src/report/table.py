@@ -17,6 +17,9 @@ from __future__ import annotations
 from src.analysis.rules import arg_description
 from src.report.model import SEVERITY_ORDER, Finding, ScanReport, duplicate_keys
 
+# Severity markers for the terminal. ASCII, deliberately: a Windows console
+# is cp1252 and raises UnicodeEncodeError on the box-drawing and arrow
+# characters that would otherwise read better here.
 BULLET = {
     "critical": "[CRIT]",
     "high": "[HIGH]",
@@ -25,6 +28,13 @@ BULLET = {
 }
 
 
+# One finding, rendered as the block a developer actually reads: severity,
+# rule, where the sink is, then every step of the flow with its line number,
+# then what must hold for the code to be safe.
+#
+# `gating` changes only the presentation. A finding that will not fail the
+# build is still printed -- suppressing it would hide real information -- but
+# it is marked so the reader knows why the build passed.
 def _finding_block(finding: Finding, gating: bool) -> list[str]:
     taint = finding.taint
     tag = BULLET[finding.severity]
@@ -106,6 +116,9 @@ def _finding_block(finding: Finding, gating: bool) -> list[str]:
     return out
 
 
+# A model-proposed patch, shown only when the engine verified it: the file
+# still parses, the finding is gone, nothing new appeared. Printed as a diff
+# for a human to apply; nothing here writes to the working tree.
 def _repair_block(repair: dict) -> list[str]:
     """A proposed patch, and what the engine said about it.
 
@@ -143,6 +156,14 @@ def _repair_block(repair: dict) -> list[str]:
     return out
 
 
+# The default output. Ends with the counts that must travel with any claim
+# about a scan: how many files, how many findings, how many were unconfirmed,
+# how many were suppressed by a sanitiser, how many files failed to parse, and
+# the gate's verdict.
+#
+# "Files that could not be analysed" is printed separately from "files with no
+# findings" on purpose. They are different results and a summary that merges
+# them would report a parse failure as a pass.
 def render(report: ScanReport, threshold: str = "high") -> str:
     gating_ids = {id(f) for f in report.gating(threshold)}
     out: list[str] = []

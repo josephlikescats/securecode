@@ -1,0 +1,41 @@
+"""Report export endpoint.
+
+Added on a feature branch for the live CI demonstration. It looks like ordinary
+application code -- which is the point. Nothing here is obviously wrong at a
+glance, and a reviewer skimming a diff would very likely approve it.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from flask import Blueprint, request
+
+export_bp = Blueprint("export", __name__)
+
+
+def _connect() -> sqlite3.Connection:
+    return sqlite3.connect("analytics.db")
+
+
+@export_bp.route("/reports/export")
+def export_report():
+    """Export one department's rows as CSV."""
+    department = request.args.get("department", "sales")
+    period = request.args.get("period", "2026-Q4")
+
+    connection = _connect()
+    cursor = connection.cursor()
+
+    # The bug: `department` arrives from the query string and is pasted straight
+    # into the statement, so it can close the string and add its own clauses.
+    query = (
+        "SELECT employee, hours, revenue FROM timesheets "
+        "WHERE department = '" + department + "' AND period = ?"
+    )
+    cursor.execute(query, (period,))
+
+    rows = cursor.fetchall()
+    header = "employee,hours,revenue"
+    body = "\n".join(",".join(str(column) for column in row) for row in rows)
+    return header + "\n" + body

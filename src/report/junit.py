@@ -17,6 +17,9 @@ from src.analysis.rules import arg_description
 from src.report.model import Finding, ScanReport
 
 
+# The body of a <failure> element. CI systems show this verbatim when a test
+# fails, so it carries the whole flow rather than a summary: the person reading
+# it is looking at a build log, not at our UI.
 def _failure_text(finding: Finding) -> str:
     taint = finding.taint
     lines = [
@@ -48,6 +51,13 @@ def _failure_text(finding: Finding) -> str:
     return "\n".join(lines)
 
 
+# JUnit XML exists because almost every CI system can already read it. One
+# <testcase> per finding, so a build dashboard that knows nothing about
+# security reports shows each flow as a failing test with its own name.
+#
+# Note the escaping: findings contain source code, which contains angle
+# brackets and ampersands, and unescaped content would produce invalid XML
+# that the consumer silently drops.
 def render(report: ScanReport) -> str:
     gating = {id(f) for f in report.gating("low")}
     failures = sum(1 for f in report.findings if id(f) in gating)

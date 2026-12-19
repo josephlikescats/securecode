@@ -88,6 +88,19 @@ interface Finding {
   flow?: { kind: string; symbol: string; line: number; detail?: string }[]
 }
 
+/**
+ * A stable, unique identity for a findings row.
+ *
+ * `finding.id` is `{rule}_{line}`, which is not unique across files: the same
+ * rule firing on line 8 of two different files yields one id for two rows.
+ * React warned about the duplicate key, and the expand state was shared, so
+ * opening one row opened the other as well.
+ */
+function rowKey(finding: Finding): string {
+  return `${finding.file_path ?? '<input>'}:${finding.id}`
+}
+
+
 const REFRESH_MS = 15000
 
 export default function Dashboard() {
@@ -402,11 +415,13 @@ export default function Dashboard() {
           <Stack gap={1.25}>
             {filtered.map((finding, index) => (
               <FindingRow
-                key={finding.id}
+                key={rowKey(finding)}
                 finding={finding}
                 index={index}
-                open={expanded === finding.id}
-                onToggle={() => setExpanded(expanded === finding.id ? null : finding.id)}
+                open={expanded === rowKey(finding)}
+                onToggle={() =>
+                  setExpanded(expanded === rowKey(finding) ? null : rowKey(finding))
+                }
               />
             ))}
           </Stack>

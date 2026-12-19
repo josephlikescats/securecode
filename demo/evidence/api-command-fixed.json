@@ -1,0 +1,22 @@
+{
+  "request": {
+    "code": "# DEMO SOURCE ONLY: scan this file; do not run it.\nfrom pathlib import Path\n\n\ndef list_directory(directory):\n    return list(Path(directory).iterdir())\n\n\ndef main():\n    directory = input(\"Directory: \")\n    list_directory(directory)\n",
+    "language": "python",
+    "file_path": "demo/fixtures/python/command_fixed.py"
+  },
+  "response": {
+    "scan_id": "4fd45a75-a381-4563-83ab-b2f9f19b8925",
+    "file_path": "demo/fixtures/python/command_fixed.py",
+    "language": "python",
+    "findings": [],
+    "fingerprints": [],
+    "scan_time_ms": 1.846900035161525,
+    "lines_scanned": 11,
+    "has_issues": false,
+    "functions_analyzed": 2,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 0,
+    "scanned_at": "2026-10-16T08:19:54.022985"
+  }
+}

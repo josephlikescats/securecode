@@ -1,0 +1,17 @@
+{
+  "status": "healthy",
+  "version": "0.1.0",
+  "timestamp": "2026-10-16T08:19:53.976456",
+  "ml_available": false,
+  "ml_enabled": false,
+  "transformers_installed": true,
+  "httpx_installed": true,
+  "detector_loaded": true,
+  "engine": "taint-ast",
+  "languages": [
+    "javascript",
+    "python",
+    "tsx",
+    "typescript"
+  ]
+}

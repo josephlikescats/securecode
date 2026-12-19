@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "created_at": "2026-12-19T15:31:25.852296+00:00",
+  "source": "securecode scan . --write-baseline .securecode-baseline.json --quiet",
+  "key_scheme": "securecode.stable_key/v1",
+  "key_scheme_note": "Position-free: rule, sink callee, argument index, enclosing function, source symbol and the chain of tainted symbols. No line number, no path, no offset. Entries are matched on the key alone; path and line are advisory, so a moved or reformatted file still matches.",
+  "entries": [
+    {
+      "key": "01451e6f689c5d60",
+      "rule": "py-path",
+      "path": "src/cli/main.py",
+      "line": 187,
+      "severity": "high"
+    },
+    {
+      "key": "03d7d0fdeef7ccaf",
+      "rule": "py-cmdi-system",
+      "path": "sample_repos/demo-scan-repo/vulnerable.py",
+      "line": 4,
+      "severity": "critical"
+    },
+    {
+      "key": "068e514d09326e00",
+      "rule": "py-path",
+      "path": "paper/numbers.py",
+      "line": 42,
+      "severity": "high"
+    },
+    {
+      "key": "09ea7a7dcb1aba64",
+      "rule": "py-path",
+      "path": "src/integrations/github_repo_scanner.py",
+      "line": 209,
+      "severity": "high"
+    },
+    {
+      "key": "112988ac95a21d6b",
+      "rule": "py-path",
+      "path": "src/agent/client.py",
+      "line": 296,
+      "severity": "high"
+    },
+    {
+      "key": "13f3f7d985847497",
+      "rule": "py-path",
+      "path": "fpstudy/corpus.py",
+      "line": 499,
+      "severity": "high"
+    },
+    {
+      "key": "14f1aaec50353a01",
+      "rule": "js-xss-dom",
+      "path": "demo/fixtures/javascript/xss_vulnerable.js",
+      "line": 4,
+      "severity": "high"
+    },
+    {
+      "key": "17c1181df3ece58b",
+      "rule": "py-path",
+      "path": "src/integrations/github_actions.py",
+      "line": 98,
+      "severity": "high"
+    },
+    {
+      "key": "242ff2d1d6cf45ea",
+      "rule": "py-path",
+      "path": "fpstudy/harness.py",
+      "line": 85,
+      "severity": "high"
+    },
+    {
+      "key": "246ac9bb332e75eb",
+      "rule": "py-path",
+      "path": "fpstudy/corpus.py",
+      "line": 552,
+      "severity": "high"
+    },
+    {
+      "key": "377637f9b0807d76",
+      "rule": "py-path",
+      "path": "src/report/baseline.py",
+      "line": 182,
+      "severity": "high"
+    },
+    {
+      "key": "3b3205257fdb83ff",
+      "rule": "py-path-write",
+      "path": "src/integrations/github_repo_scanner.py",
+      "line": 109,
+      "severity": "high"
+    },
+    {
+      "key": "40013cae4da0e67d",
+      "rule": "py-path",
+      "path": "src/scan/runner.py",
+      "line": 105,
+      "severity": "high"
+    },
+    {
+      "key": "47455d403bfbf78a",
+      "rule": "py-path",
+      "path": "fpstudy/corpus.py",
+      "line": 373,
+      "severity": "high"
+    },
+    {
+      "key": "4b7d5be7ef138291",
+      "rule": "py-sqli",
+      "path": "demo/fixtures/python/sql_vulnerable.py",
+      "line": 8,
+      "severity": "critical"
+    },
+    {
+      "key": "507c3893666f321d",
+      "rule": "py-sqli",
+      "path": "src/api/history.py",
+      "line": 242,
+      "severity": "critical"
+    },
+    {
+      "key": "596faa428985efcf",
+      "rule": "py-path",
+      "path": "src/integrations/jenkins_plugin.py",
+      "line": 179,
+      "severity": "high"
+    },
+    {
+      "key": "61f389bfdd6ec4a6",
+      "rule": "py-path-write",
+      "path": "fpstudy/corpus.py",
+      "line": 398,
+      "severity": "high"
+    },
+    {
+      "key": "62e85f75a6a0b0ec",
+      "rule": "py-path",
+      "path": "src/integrations/github_repo_scanner.py",
+      "line": 303,
+      "severity": "high"
+    },
+    {
+      "key": "63be706c8fe36762",
+      "rule": "py-path",
+      "path": "fpstudy/corpus.py",
+      "line": 565,
+      "severity": "high"
+    },
+    {
+      "key": "71cfa4822302adff",
+      "rule": "py-path",
+      "path": "fpstudy/corpus.py",
+      "line": 511,
+      "severity": "high"
+    },
+    {
+      "key": "7e411761bedc79f9",
+      "rule": "py-path",
+      "path": "src/integrations/gitlab_ci.py",
+      "line": 113,
+      "severity": "high"
+    },
+    {
+      "key": "8079966aab9456ef",
+      "rule": "py-path",
+      "path": "src/analysis/engine.py",
+      "line": 135,
+      "severity": "high"
+    },
+    {
+      "key": "8f51f33aaa494867",
+      "rule": "py-path",
+      "path": "src/report/baseline.py",
+      "line": 147,
+      "severity": "high"
+    },
+    {
+      "key": "92bed78630360c3f",
+      "rule": "py-path",
+      "path": "src/analysis/program.py",
+      "line": 262,
+      "severity": "high"
+    },
+    {
+      "key": "9490cb35aed68f34",
+      "rule": "py-path",
+      "path": "src/integrations/github_repo_scanner.py",
+      "line": 114,
+      "severity": "high"
+    },
+    {
+      "key": "951c81c10e054d96",
+      "rule": "py-cmdi-system",
+      "path": "demo/fixtures/python/command_vulnerable.py",
+      "line": 6,
+      "severity": "critical"
+    },
+    {
+      "key": "cad813005368e17a",
+      "rule": "py-path",
+      "path": "fpstudy/corpus.py",
+      "line": 594,
+      "severity": "high"
+    },
+    {
+      "key": "cc590d0c5190d8bf",
+      "rule": "py-path",
+      "path": "fpstudy/corpus.py",
+      "line": 492,
+      "severity": "high"
+    },
+    {
+      "key": "d2c02eb0305bdd2b",
+      "rule": "py-path",
+      "path": "tests/test_agent.py",
+      "line": 467,
+      "severity": "high"
+    },
+    {
+      "key": "d4f344a98cc1c954",
+      "rule": "py-path",
+      "path": "src/agent/client.py",
+      "line": 316,
+      "severity": "high"
+    },
+    {
+      "key": "dafcd520e54209b0",
+      "rule": "py-path",
+      "path": "fpstudy/harness.py",
+      "line": 594,
+      "severity": "high"
+    },
+    {
+      "key": "db009a316bc810c5",
+      "rule": "py-path",
+      "path": "fpstudy/corpus.py",
+      "line": 397,
+      "severity": "high"
+    },
+    {
+      "key": "dd3235975ffc3621",
+      "rule": "py-path",
+      "path": "src/scan/runner.py",
+      "line": 28,
+      "severity": "high"
+    },
+    {
+      "key": "e9ea865e0e3221cb",
+      "rule": "js-xss-react",
+      "path": "demo/fixtures/react/xss_vulnerable.tsx",
+      "line": 3,
+      "severity": "high"
+    },
+    {
+      "key": "f46ec7dddd293bca",
+      "rule": "py-cmdi-system",
+      "path": "demo/fixtures/python/unresolved.py",
+      "line": 6,
+      "severity": "critical"
+    },
+    {
+      "key": "f5bf52c3984c470a",
+      "rule": "py-path",
+      "path": "src/integrations/jenkins_plugin.py",
+      "line": 122,
+      "severity": "high"
+    },
+    {
+      "key": "f5cc9959124868b5",
+      "rule": "py-sqli",
+      "path": "demo/fixtures/cross_file/vulnerable/repository.py",
+      "line": 6,
+      "severity": "critical"
+    },
+    {
+      "key": "f88b53ffa4e63d51",
+      "rule": "py-path",
+      "path": "fpstudy/harness.py",
+      "line": 585,
+      "severity": "high"
+    },
+    {
+      "key": "fdf9a119ecee4d60",
+      "rule": "py-path",
+      "path": "src/agent/pipeline.py",
+      "line": 220,
+      "severity": "high"
+    }
+  ]
+}

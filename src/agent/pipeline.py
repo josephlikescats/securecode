@@ -72,10 +72,17 @@ from src.report.model import SEVERITY_ORDER, Finding, ScanReport
 #: leave the gate, and only when the operator passed --triage-suppress. The
 #: prompt already forbids using that verdict for "probably fine", so this is
 #: a second barrier on the same claim rather than a substitute for the first.
+# A model verdict below this confidence never removes a finding from the
+# gate, even when --triage-suppress is given. Two barriers rather than one:
+# the flag is the user's consent, this is the model's own certainty.
 SUPPRESS_CONFIDENCE = 0.8
 
 #: Caps. Each exists to bound spend on a large repository, and each is
 #: reported in ``report.llm`` so a capped run cannot be read as a full one.
+# Hard caps on how much work a single run can ask a model to do. These are
+# cost controls, not quality controls: without them one scan of a large
+# repository could spend arbitrarily much money. The budget in --budget-usd
+# is the other half, measured rather than estimated.
 MAX_TRIAGE = 40
 MAX_DISCOVERY_FILES = 12
 MAX_REPAIR = 10
@@ -86,6 +93,9 @@ MAX_REPAIR_ATTEMPTS = 2
 MAX_FILE_CHARS = 48_000
 
 
+# Tool schemas, not free text. The model is required to answer in a shape we
+# can validate, so a malformed or chatty reply is a parse failure we detect
+# rather than prose we try to interpret.
 TRIAGE_SCHEMA = {
     "type": "object",
     "properties": {
@@ -161,9 +171,16 @@ REPAIR_SCHEMA = {
 #: The model's own confidence word, as a number. Deliberately capped below
 #: 1.0: a proposal confirmed only by locating its quoted line is weaker
 #: evidence than an analysed flow, whatever the model says about it.
+# Models are poor at calibrated numeric confidence and better at ordinal
+# words, so the schema asks for a word and the mapping happens here, where it
+# is visible and adjustable. None of these reach 1.0: a model's opinion never
+# carries the weight of an analysed flow.
 CONFIDENCE_WORDS = {"certain": 0.7, "likely": 0.5, "uncertain": 0.3}
 
 
+# Raised when the budget is exhausted mid-pass. It unwinds to the caller,
+# which records what was completed and returns the engine's findings intact.
+# A model layer running out of money must degrade the run, never fail it.
 class _Halt(Exception):
     """The pass cannot continue. Carries the warning to report."""
 
@@ -215,6 +232,8 @@ class PassStats:
         }
 
 
+# Reads a file for a model pass, returning None rather than raising. A file
+# that vanished between scanning and triage is not worth failing a run over.
 def _read(root: str, relative: str) -> Optional[str]:
     try:
         with open(
@@ -229,6 +248,10 @@ def _severity_rank(finding: Finding) -> int:
     return -SEVERITY_ORDER[finding.severity]
 
 
+# How a finding is presented to the model: the analysed flow in words, not
+# the raw file. The engine has already done the hard part, and handing over
+# its conclusion rather than the source keeps the model's job to judgement
+# instead of re-deriving the analysis.
 def _describe(finding: Finding) -> str:
     """One finding as text, line-numbered against the file it came from.
 

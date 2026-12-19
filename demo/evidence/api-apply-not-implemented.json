@@ -1,0 +1,7 @@
+{
+  "detail": {
+    "fix_id": "demo-fix",
+    "status": "not_implemented",
+    "message": "Applying fixes is not implemented. Use /api/v1/fix/suggest to obtain the suggested change and apply it through your own review process."
+  }
+}

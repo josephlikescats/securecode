@@ -1,0 +1,114 @@
+{
+  "request": {
+    "code": "// DEMO SOURCE ONLY: scan this file; do not run it.\napp.get(\"/preview\", (req, res) => {\n  const content = req.query.html;\n  document.getElementById(\"preview\").innerHTML = content;\n});\n",
+    "language": "javascript",
+    "file_path": "demo/fixtures/javascript/xss_vulnerable.js"
+  },
+  "response": {
+    "scan_id": "2735af4e-c3ac-4fa4-9da3-2276399614c2",
+    "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
+    "language": "javascript",
+    "findings": [
+      {
+        "id": "js-xss-dom_4",
+        "category": "xss",
+        "severity": "high",
+        "title": "Cross-site scripting via DOM sink",
+        "description": "Untrusted input from req.query.html (line 3) reaches argument 0 of document.getElementById.innerHTML (line 4) in app.get#handler:/preview#0, via source -> assign -> sink.",
+        "code_snippet": "document.getElementById(\"preview\").innerHTML = content;",
+        "line_number": 4,
+        "cwe_id": "CWE-79",
+        "confidence": 1.0,
+        "remediation": "Escape on output, or assign text rather than markup:\n    element.textContent = value   # instead of innerHTML\n    html.escape(value)            # server-side",
+        "references": [
+          "https://cwe.mitre.org/data/definitions/79.html",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+        ],
+        "source": "taint",
+        "rule_id": "js-xss-dom",
+        "source_line": 3,
+        "source_symbol": "req.query.html",
+        "sink_line": 4,
+        "sink_callee": "document.getElementById.innerHTML",
+        "sink_arg_index": 0,
+        "flow": [
+          {
+            "kind": "source",
+            "symbol": "req.query.html",
+            "line": 3,
+            "detail": "Express request data"
+          },
+          {
+            "kind": "assign",
+            "symbol": "content",
+            "line": 3,
+            "detail": "assignment"
+          },
+          {
+            "kind": "sink",
+            "symbol": "document.getElementById.innerHTML",
+            "line": 4,
+            "detail": "argument 0 of document.getElementById.innerHTML"
+          }
+        ],
+        "function_name": "app.get#handler:/preview#0",
+        "offset_in_function": 2,
+        "function_body_hash": "dc45b58ab6dc92b9",
+        "sanitizers_seen": [],
+        "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
+        "invariant": "Untrusted input must be escaped before reaching an HTML sink."
+      }
+    ],
+    "fingerprints": [
+      {
+        "fingerprint_id": "af_dbcc9c3be1a7cde7",
+        "vulnerability_id": "js-xss-dom_4",
+        "finding_id": "js-xss-dom_4",
+        "source_location": {
+          "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
+          "line": 4,
+          "description": "untrusted input represented by the finding"
+        },
+        "sink_location": {
+          "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
+          "line": 4,
+          "description": "document.getElementById(\"preview\").innerHTML = content;"
+        },
+        "data_flow_path": [
+          "source: untrusted input near demo/fixtures/javascript/xss_vulnerable.js:4",
+          "propagation: document.getElementById(\"preview\").innerHTML = content;",
+          "sink: Cross-site scripting via DOM sink at demo/fixtures/javascript/xss_vulnerable.js:4"
+        ],
+        "vulnerability_type": "cross_site_scripting",
+        "security_invariant": "Untrusted input must be escaped before it reaches an HTML or script sink.",
+        "patch_diff_signature": "unavailable",
+        "attack_type": "cross_site_scripting",
+        "malicious_inputs": [
+          "<script>alert(1)</script>",
+          "<img src=x onerror=alert(1)>"
+        ],
+        "benign_inputs": [
+          "Welcome, Alice",
+          "<b>Approved text</b>"
+        ],
+        "expected_pre_patch_behavior": "A malicious cross_site_scripting input reaches the vulnerable sink and may be interpreted unsafely.",
+        "expected_post_patch_behavior": "After a future patch, malicious inputs are blocked or neutralized; benign inputs remain valid. Render untrusted content as escaped text; harmless content remains readable.",
+        "expected_safe_behavior": "Render untrusted content as escaped text; harmless content remains readable.",
+        "verification_steps": [
+          "Run the vulnerable path with every malicious input and verify it is rejected or neutralized.",
+          "Run the same path with every benign input and verify its expected result is preserved.",
+          "Re-scan the patched code and confirm the invariant holds and this finding is absent."
+        ],
+        "confidence": 0.9
+      }
+    ],
+    "scan_time_ms": 51.16010003257543,
+    "lines_scanned": 5,
+    "has_issues": true,
+    "functions_analyzed": 1,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 0,
+    "scanned_at": "2026-10-16T08:19:54.085608"
+  }
+}

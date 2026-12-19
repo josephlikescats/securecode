@@ -211,15 +211,28 @@ def _progress(enabled: bool, message: str) -> None:
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
+    # The whole product in one function: choose files, analyse them, apply the
+    # accepted backlog, write a report, decide an exit code. Everything above
+    # produces information; this is where it becomes a DECISION, which is the
+    # only thing a CI system reacts to. Read it from the bottom up: the last
+    # three lines are the gate.
     verbose = not args.quiet
     command_line = "securecode " + " ".join(sys.argv[1:])
 
+    # File selection, and the only place --diff-base takes effect. On a pull
+    # request this narrows the scan to files changed since the fork point, so
+    # a developer is answerable for what they touched and not for the backlog
+    # they inherited. `notes` records how the scope was decided, and travels
+    # into the report so a clean result always says what it was clean over.
     try:
         files, root, notes = select_files(args.paths or [os.getcwd()], args.diff_base)
     except SelectionError as exc:
         sys.stderr.write(f"securecode: {exc}\n")
         return EXIT_ERROR
 
+    # A diff-scoped scan with nothing to scan is a pass, not an error: no
+    # analysable file changed. Saying so out loud stops it being read as a
+    # scanner that silently did nothing.
     if args.diff_base and not files:
         _progress(
             verbose,
@@ -269,6 +282,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 f"the findings below are the engine's alone"
             )
 
+    # The baseline is how a team adopts this on an existing codebase without
+    # 400 failures on day one. Entries match on a position-free stable key, so
+    # reformatting a file does not make the whole baseline go stale.
     if args.baseline:
         try:
             loaded = baseline_mod.load(args.baseline)
@@ -277,6 +293,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
             return EXIT_ERROR
         matched = loaded.apply(report.findings)
         _progress(verbose, f"securecode: baseline covered {matched} finding(s)")
+        # --baseline-audit reports what the baseline matched, what has gone
+        # stale, and where one entry is covering more than one finding. That
+        # last case is a known limit of position-free identity: two sinks of
+        # the same callee in one scope collapse to the same key.
         if args.baseline_audit:
             detail = baseline_mod.audit(loaded, report.findings)
             report.warnings.append(
@@ -289,6 +309,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
                     f"one position-free identity"
                 )
 
+    # Writing a baseline is an administrative action, not an inspection, so
+    # the run always exits 0 afterwards even if findings were present.
     if args.write_baseline:
         new_baseline = baseline_mod.Baseline.from_findings(
             report.findings, source=command_line
@@ -304,12 +326,21 @@ def cmd_scan(args: argparse.Namespace) -> int:
             f"{args.write_baseline}",
         )
 
+    # Render in the requested format (table, json, sarif, junit, gitlab) and
+    # write it before the gate decides, so evidence exists even on a failure.
     try:
         _write(_render(report, args.format, args.fail_on), args.output)
     except OSError as exc:
         sys.stderr.write(f"securecode: cannot write report: {exc}\n")
         return EXIT_ERROR
 
+    # THE GATE. Three ways out, and the order matters.
+    #   - writing a baseline is bookkeeping, so it never fails a build
+    #   - --exit-zero is for a reporting-only job that must not block
+    #   - otherwise report.gating() decides: anything at or above --fail-on
+    #     that is not baselined and not an unconfirmed-source finding.
+    # EXIT_ERROR (2) is returned earlier and is deliberately distinct from 0:
+    # "the scan could not run" must never be mistaken for "the code is clean".
     if args.write_baseline:
         return EXIT_OK
     if args.exit_zero:
@@ -318,8 +349,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 
 def cmd_rules(args: argparse.Namespace) -> int:
+    # Prints the catalogue. Worth running in front of an examiner who asks
+    # what the scanner can find: 29 sink rules across 11 CWE classes, and the
+    # answer to "what are its limits" is the length of this list.
     from src.analysis.rules import RULESETS
 
+    # A rule id can appear in more than one language's ruleset, so it is
+    # de-duplicated by id and attributed to the first language that claims it.
     seen = {}
     for language, ruleset in RULESETS.items():
         if args.language and language != args.language:

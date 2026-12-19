@@ -1,0 +1,2 @@
+def broken(
+    print("this is deliberately invalid Python")

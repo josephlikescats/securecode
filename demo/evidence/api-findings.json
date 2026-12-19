@@ -1,0 +1,283 @@
+{
+  "findings": [
+    {
+      "id": "secret-named-assign_3",
+      "category": "sensitive_data",
+      "severity": "high",
+      "title": "Hardcoded credential",
+      "description": "literal credential assigned to DB_PASSWORD at line 3. The value is committed to source control.",
+      "code_snippet": "DB_PASSWORD = \"sup3rS3cretPa55\"",
+      "line_number": 3,
+      "cwe_id": "CWE-798",
+      "confidence": 0.7,
+      "remediation": "Remove the literal, rotate the credential, and read it at run time:\n    API_KEY = os.environ[\"API_KEY\"]\nRotation matters because the value remains in version-control history.",
+      "references": [
+        "https://cwe.mitre.org/data/definitions/798.html"
+      ],
+      "source": "literal",
+      "rule_id": "secret-named-assign",
+      "source_line": 3,
+      "source_symbol": "DB_PASSWORD",
+      "sink_line": 3,
+      "sink_callee": "DB_PASSWORD",
+      "sink_arg_index": 0,
+      "flow": [
+        {
+          "kind": "sink",
+          "symbol": "DB_PASSWORD",
+          "line": 3,
+          "detail": "literal credential assigned to DB_PASSWORD"
+        }
+      ],
+      "function_name": "<module>",
+      "offset_in_function": null,
+      "function_body_hash": "cb85cd6e104e3a1f",
+      "sanitizers_seen": [],
+      "file_path": "demo/fixtures/python/secret_literal.py",
+      "invariant": "No credential literal may appear in source; the value must resolve from an approved secret store or the environment at run time.",
+      "scan_id": "b6ac6633-23d5-4a26-8e35-c1de12fd358c",
+      "language": "python",
+      "scanned_at": "2026-10-16T08:19:54.164472",
+      "occurrences": 1,
+      "last_seen": "2026-10-16T08:19:54.164472",
+      "first_seen": "2026-10-16T08:19:54.164472"
+    },
+    {
+      "id": "js-xss-react_3",
+      "category": "xss",
+      "severity": "high",
+      "title": "Cross-site scripting via React dangerouslySetInnerHTML",
+      "description": "Untrusted input from parameter props (line 2) reaches argument 0 of dangerouslySetInnerHTML (line 3) in Preview, via source -> attribute -> sink.",
+      "code_snippet": "return <section dangerouslySetInnerHTML={{ __html: props.body }} />;",
+      "line_number": 3,
+      "cwe_id": "CWE-79",
+      "confidence": 0.6,
+      "remediation": "Escape on output, or assign text rather than markup:\n    element.textContent = value   # instead of innerHTML\n    html.escape(value)            # server-side",
+      "references": [
+        "https://cwe.mitre.org/data/definitions/79.html",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+      ],
+      "source": "taint",
+      "rule_id": "js-xss-react",
+      "source_line": 2,
+      "source_symbol": "parameter props",
+      "sink_line": 3,
+      "sink_callee": "dangerouslySetInnerHTML",
+      "sink_arg_index": 0,
+      "flow": [
+        {
+          "kind": "source",
+          "symbol": "props",
+          "line": 2,
+          "detail": "function parameter, caller not in this file"
+        },
+        {
+          "kind": "attribute",
+          "symbol": "props.body",
+          "line": 3,
+          "detail": "property read"
+        },
+        {
+          "kind": "sink",
+          "symbol": "dangerouslySetInnerHTML",
+          "line": 3,
+          "detail": "argument 0 of dangerouslySetInnerHTML"
+        }
+      ],
+      "function_name": "Preview",
+      "offset_in_function": 1,
+      "function_body_hash": "8741eea3eb747831",
+      "sanitizers_seen": [],
+      "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
+      "invariant": "Untrusted input must be sanitised to a safe subset before being injected as raw HTML.",
+      "scan_id": "a22bab44-47fa-4051-8791-9ad35d123d24",
+      "language": "tsx",
+      "scanned_at": "2026-10-16T08:19:54.140981",
+      "occurrences": 1,
+      "last_seen": "2026-10-16T08:19:54.140981",
+      "first_seen": "2026-10-16T08:19:54.140981"
+    },
+    {
+      "id": "js-xss-dom_4",
+      "category": "xss",
+      "severity": "high",
+      "title": "Cross-site scripting via DOM sink",
+      "description": "Untrusted input from req.query.html (line 3) reaches argument 0 of document.getElementById.innerHTML (line 4) in app.get#handler:/preview#0, via source -> assign -> sink.",
+      "code_snippet": "document.getElementById(\"preview\").innerHTML = content;",
+      "line_number": 4,
+      "cwe_id": "CWE-79",
+      "confidence": 1.0,
+      "remediation": "Escape on output, or assign text rather than markup:\n    element.textContent = value   # instead of innerHTML\n    html.escape(value)            # server-side",
+      "references": [
+        "https://cwe.mitre.org/data/definitions/79.html",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+      ],
+      "source": "taint",
+      "rule_id": "js-xss-dom",
+      "source_line": 3,
+      "source_symbol": "req.query.html",
+      "sink_line": 4,
+      "sink_callee": "document.getElementById.innerHTML",
+      "sink_arg_index": 0,
+      "flow": [
+        {
+          "kind": "source",
+          "symbol": "req.query.html",
+          "line": 3,
+          "detail": "Express request data"
+        },
+        {
+          "kind": "assign",
+          "symbol": "content",
+          "line": 3,
+          "detail": "assignment"
+        },
+        {
+          "kind": "sink",
+          "symbol": "document.getElementById.innerHTML",
+          "line": 4,
+          "detail": "argument 0 of document.getElementById.innerHTML"
+        }
+      ],
+      "function_name": "app.get#handler:/preview#0",
+      "offset_in_function": 2,
+      "function_body_hash": "dc45b58ab6dc92b9",
+      "sanitizers_seen": [],
+      "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
+      "invariant": "Untrusted input must be escaped before reaching an HTML sink.",
+      "scan_id": "2735af4e-c3ac-4fa4-9da3-2276399614c2",
+      "language": "javascript",
+      "scanned_at": "2026-10-16T08:19:54.085608",
+      "occurrences": 1,
+      "last_seen": "2026-10-16T08:19:54.085608",
+      "first_seen": "2026-10-16T08:19:54.085608"
+    },
+    {
+      "id": "py-cmdi-system_6",
+      "category": "injection",
+      "severity": "critical",
+      "title": "OS command injection",
+      "description": "Untrusted input from input (line 10) reaches argument 0 of os.system (line 6) in list_directory, via source -> assign -> arg_pass -> sink.",
+      "code_snippet": "os.system(\"dir \" + directory)",
+      "line_number": 6,
+      "cwe_id": "CWE-78",
+      "confidence": 0.9,
+      "remediation": "Invoke the program directly with an argument vector and no shell:\n    subprocess.run([\"ping\", \"-c\", \"1\", host], shell=False)\nIf a shell is unavoidable, quote with shlex.quote().",
+      "references": [
+        "https://cwe.mitre.org/data/definitions/78.html",
+        "https://owasp.org/www-community/attacks/Command_Injection"
+      ],
+      "source": "taint",
+      "rule_id": "py-cmdi-system",
+      "source_line": 10,
+      "source_symbol": "input",
+      "sink_line": 6,
+      "sink_callee": "os.system",
+      "sink_arg_index": 0,
+      "flow": [
+        {
+          "kind": "source",
+          "symbol": "input",
+          "line": 10,
+          "detail": "Process stdin"
+        },
+        {
+          "kind": "assign",
+          "symbol": "directory",
+          "line": 10,
+          "detail": "assignment"
+        },
+        {
+          "kind": "arg_pass",
+          "symbol": "list_directory",
+          "line": 11,
+          "detail": "passed to list_directory as argument 0"
+        },
+        {
+          "kind": "sink",
+          "symbol": "os.system",
+          "line": 6,
+          "detail": "argument 0 of os.system"
+        }
+      ],
+      "function_name": "list_directory",
+      "offset_in_function": 1,
+      "function_body_hash": "1cb16191bf999279",
+      "sanitizers_seen": [],
+      "file_path": "demo/fixtures/python/command_vulnerable.py",
+      "invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
+      "scan_id": "a2140eff-35e7-4f8b-bd00-25195087fb48",
+      "language": "python",
+      "scanned_at": "2026-10-16T08:19:54.011769",
+      "occurrences": 1,
+      "last_seen": "2026-10-16T08:19:54.011769",
+      "first_seen": "2026-10-16T08:19:54.011769"
+    },
+    {
+      "id": "py-sqli_8",
+      "category": "injection",
+      "severity": "critical",
+      "title": "SQL injection",
+      "description": "Untrusted input from input (line 6) reaches argument 0 of cursor.execute (line 8) in lookup_user, via source -> assign -> concat -> sink.",
+      "code_snippet": "cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)",
+      "line_number": 8,
+      "cwe_id": "CWE-89",
+      "confidence": 1.0,
+      "remediation": "Pass the untrusted value as a bound parameter rather than building it into the statement:\n    cur.execute(\"SELECT * FROM users WHERE id = %s\", (user_id,))\nThe driver then sends it as data, so it cannot alter the query.",
+      "references": [
+        "https://cwe.mitre.org/data/definitions/89.html",
+        "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+      ],
+      "source": "taint",
+      "rule_id": "py-sqli",
+      "source_line": 6,
+      "source_symbol": "input",
+      "sink_line": 8,
+      "sink_callee": "cursor.execute",
+      "sink_arg_index": 0,
+      "flow": [
+        {
+          "kind": "source",
+          "symbol": "input",
+          "line": 6,
+          "detail": "Process stdin"
+        },
+        {
+          "kind": "assign",
+          "symbol": "user_id",
+          "line": 6,
+          "detail": "assignment"
+        },
+        {
+          "kind": "concat",
+          "symbol": "add",
+          "line": 8,
+          "detail": "binary operation"
+        },
+        {
+          "kind": "sink",
+          "symbol": "cursor.execute",
+          "line": 8,
+          "detail": "argument 0 of cursor.execute"
+        }
+      ],
+      "function_name": "lookup_user",
+      "offset_in_function": 3,
+      "function_body_hash": "b8e9a4ed7df89673",
+      "sanitizers_seen": [],
+      "file_path": "demo/fixtures/python/sql_vulnerable.py",
+      "invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+      "scan_id": "e6111ec1-84fd-453e-b54e-0f5e7c8462da",
+      "language": "python",
+      "scanned_at": "2026-10-16T08:19:53.981882",
+      "occurrences": 1,
+      "last_seen": "2026-10-16T08:19:53.981882",
+      "first_seen": "2026-10-16T08:19:53.981882"
+    }
+  ],
+  "truncated": false,
+  "count": 5,
+  "occurrences": 5,
+  "grouped": true,
+  "scans_with_findings": 5
+}

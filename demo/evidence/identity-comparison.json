@@ -1,0 +1,46 @@
+{
+  "engine_source_line": 6,
+  "engine_sink_line": 8,
+  "api_finding_id": "py-sqli_8",
+  "attack_fingerprint": {
+    "fingerprint_id": "af_ef3d0c7eb4ff10b3",
+    "vulnerability_id": "py-sqli_8",
+    "finding_id": "py-sqli_8",
+    "source_location": {
+      "file_path": "demo/fixtures/python/sql_vulnerable.py",
+      "line": 8,
+      "description": "untrusted input represented by the finding"
+    },
+    "sink_location": {
+      "file_path": "demo/fixtures/python/sql_vulnerable.py",
+      "line": 8,
+      "description": "cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)"
+    },
+    "data_flow_path": [
+      "source: untrusted input near demo/fixtures/python/sql_vulnerable.py:8",
+      "propagation: cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)",
+      "sink: SQL injection at demo/fixtures/python/sql_vulnerable.py:8"
+    ],
+    "vulnerability_type": "sql_injection",
+    "security_invariant": "Untrusted input must remain query data and must not alter SQL structure.",
+    "patch_diff_signature": "unavailable",
+    "attack_type": "sql_injection",
+    "malicious_inputs": [
+      "' OR '1'='1",
+      "'; DROP TABLE users; --"
+    ],
+    "benign_inputs": [
+      "42",
+      "alice@example.com"
+    ],
+    "expected_pre_patch_behavior": "A malicious sql_injection input reaches the vulnerable sink and may be interpreted unsafely.",
+    "expected_post_patch_behavior": "After a future patch, malicious inputs are blocked or neutralized; benign inputs remain valid. Treat input as data: no additional query clauses execute and valid lookups still work.",
+    "expected_safe_behavior": "Treat input as data: no additional query clauses execute and valid lookups still work.",
+    "verification_steps": [
+      "Run the vulnerable path with every malicious input and verify it is rejected or neutralized.",
+      "Run the same path with every benign input and verify its expected result is preserved.",
+      "Re-scan the patched code and confirm the invariant holds and this finding is absent."
+    ],
+    "confidence": 0.9
+  }
+}

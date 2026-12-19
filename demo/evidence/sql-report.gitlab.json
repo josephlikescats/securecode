@@ -1,0 +1,53 @@
+{
+  "version": "15.0.6",
+  "scan": {
+    "start_time": "2026-10-16T02:49:56",
+    "end_time": "2026-10-16T02:49:56",
+    "status": "success",
+    "type": "sast",
+    "analyzer": {
+      "id": "securecode",
+      "name": "SecureCode",
+      "version": "0.1.0",
+      "vendor": {
+        "name": "SecureCode"
+      }
+    },
+    "scanner": {
+      "id": "securecode",
+      "name": "SecureCode taint engine",
+      "version": "0.1.0",
+      "vendor": {
+        "name": "SecureCode"
+      }
+    }
+  },
+  "vulnerabilities": [
+    {
+      "id": "1fd421df-25e8-55c2-a2a7-a66702ec120d",
+      "name": "SQL injection",
+      "description": "Untrusted input from `input` (line 6) reaches argument 0 of `cursor.execute` (line 8) in `lookup_user`. Flow: source:input -> assign:user_id -> concat:add -> sink:cursor.execute. Untrusted input must remain query data and must not alter SQL structure.",
+      "severity": "Critical",
+      "solution": "Untrusted input must remain query data and must not alter SQL structure.",
+      "location": {
+        "file": "sql_vulnerable.py",
+        "start_line": 8,
+        "end_line": 8
+      },
+      "identifiers": [
+        {
+          "type": "securecode_rule_id",
+          "name": "SecureCode rule py-sqli",
+          "value": "py-sqli"
+        },
+        {
+          "type": "cwe",
+          "name": "CWE-89",
+          "value": "89",
+          "url": "https://cwe.mitre.org/data/definitions/89.html"
+        }
+      ],
+      "flags": []
+    }
+  ]
+}

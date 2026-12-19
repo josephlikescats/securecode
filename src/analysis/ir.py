@@ -24,6 +24,11 @@ from src.analysis.normalise import normalise_source as _normalise_tokens
 from src.analysis.normalise import structural_source
 
 
+# The closed vocabulary of a data flow. When the scanner prints
+# "source -> assign -> concat -> sink", these are those words.
+#
+# Inheriting from str as well as Enum means a StepKind serialises straight to
+# JSON and compares equal to its own name, so reports need no conversion.
 class StepKind(str, Enum):
     """Normalised flow-step kinds.
 
@@ -50,6 +55,9 @@ class Severity(str, Enum):
     LOW = "low"
 
 
+# frozen=True makes a Location immutable, so a location recorded by the
+# analyser can be shared freely between findings and flow steps without any
+# risk of one mutating another's position.
 @dataclass(frozen=True)
 class Location:
     """A point in source, in both absolute and function-relative coordinates."""
@@ -81,6 +89,8 @@ class Location:
         return f"{self.file}:{self.line}:{self.col}"
 
 
+# One hop the untrusted value took. A finding is a list of these, and the
+# list is what makes a finding reviewable instead of an assertion.
 @dataclass(frozen=True)
 class FlowStep:
     """One propagation step from source to sink.
@@ -100,6 +110,12 @@ class FlowStep:
         return {"kind": self.kind.value, "symbol": self.symbol}
 
 
+# The complete story of one vulnerability: where untrusted input entered,
+# every step it took, where it arrived, which argument of which call, and
+# what must hold for the code to be safe.
+#
+# Not frozen, unlike Location and FlowStep: the gate and the baseline both
+# annotate a finding after it is produced.
 @dataclass
 class TaintFinding:
     """A vulnerability with a real, analysed source and sink.
@@ -136,6 +152,9 @@ class TaintFinding:
     def is_reported(self) -> bool:
         return self.suppressed_by is None
 
+    # The flow reduced to its step kinds, with symbols and lines dropped.
+    # This is the form the proposed fingerprint repair hashes, and the form
+    # printed in the one-line summary on a report row.
     def flow_kinds(self) -> list[str]:
         return [s.kind.value for s in self.flow]
 
@@ -207,6 +226,10 @@ def normalise_source(text: str, language: str) -> str:
     return _normalise_tokens(text, language)
 
 
+# A short digest of a code region after normalisation, so two formattings
+# of the same function hash identically. Truncated to 16 hex characters:
+# collision risk is irrelevant here because this identifies a region within
+# one file, not a document in a global namespace.
 def body_hash(text: str, language: str) -> str:
     """Digest of a code region, invariant to everything a formatter does.
 
@@ -223,6 +246,9 @@ def body_hash(text: str, language: str) -> str:
     return hashlib.sha256(shaped.encode()).hexdigest()[:16]
 
 
+# SHA-256 over canonical JSON: keys sorted, no insignificant whitespace.
+# Sorting is what makes the digest independent of dict insertion order, so
+# the same contract always produces the same identifier.
 def canonical_digest(payload: dict) -> str:
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()

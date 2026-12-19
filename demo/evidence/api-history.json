@@ -1,0 +1,146 @@
+{
+  "scans": [
+    {
+      "scan_id": "63b1f2f2-2f6a-4221-83b3-3b7030e67c79",
+      "file_path": "broken.py",
+      "language": "python",
+      "findings": 0,
+      "lines_scanned": 2,
+      "scan_time_ms": 0.2865000278688967,
+      "has_issues": false,
+      "scanned_at": "2026-10-16T08:19:54.201226",
+      "by_severity": {}
+    },
+    {
+      "scan_id": "b3cd08c3-6b18-465b-a01b-dd8e4124ecfd",
+      "file_path": "demo/fixtures/python/sql_sanitized.py",
+      "language": "python",
+      "findings": 0,
+      "lines_scanned": 8,
+      "scan_time_ms": 1.4178999699652195,
+      "has_issues": false,
+      "scanned_at": "2026-10-16T08:19:54.189164",
+      "by_severity": {}
+    },
+    {
+      "scan_id": "eb6da66d-163f-47f3-b531-5d0f348b0ad4",
+      "file_path": "demo/fixtures/python/secret_fixed.py",
+      "language": "python",
+      "findings": 0,
+      "lines_scanned": 4,
+      "scan_time_ms": 0.4084000247530639,
+      "has_issues": false,
+      "scanned_at": "2026-10-16T08:19:54.177136",
+      "by_severity": {}
+    },
+    {
+      "scan_id": "b6ac6633-23d5-4a26-8e35-c1de12fd358c",
+      "file_path": "demo/fixtures/python/secret_literal.py",
+      "language": "python",
+      "findings": 1,
+      "lines_scanned": 3,
+      "scan_time_ms": 0.4228000179864466,
+      "has_issues": true,
+      "scanned_at": "2026-10-16T08:19:54.164472",
+      "by_severity": {
+        "high": 1
+      }
+    },
+    {
+      "scan_id": "62c34fca-6c7e-4990-856f-97018769bb44",
+      "file_path": "demo/fixtures/react/xss_fixed.tsx",
+      "language": "tsx",
+      "findings": 0,
+      "lines_scanned": 4,
+      "scan_time_ms": 0.6670000148005784,
+      "has_issues": false,
+      "scanned_at": "2026-10-16T08:19:54.152750",
+      "by_severity": {}
+    },
+    {
+      "scan_id": "a22bab44-47fa-4051-8791-9ad35d123d24",
+      "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
+      "language": "tsx",
+      "findings": 1,
+      "lines_scanned": 4,
+      "scan_time_ms": 32.351700006984174,
+      "has_issues": true,
+      "scanned_at": "2026-10-16T08:19:54.140981",
+      "by_severity": {
+        "high": 1
+      }
+    },
+    {
+      "scan_id": "9422f392-8504-4efe-aaed-057ff79489cd",
+      "file_path": "demo/fixtures/javascript/xss_fixed.js",
+      "language": "javascript",
+      "findings": 0,
+      "lines_scanned": 5,
+      "scan_time_ms": 0.9535000426694751,
+      "has_issues": false,
+      "scanned_at": "2026-10-16T08:19:54.097645",
+      "by_severity": {}
+    },
+    {
+      "scan_id": "2735af4e-c3ac-4fa4-9da3-2276399614c2",
+      "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
+      "language": "javascript",
+      "findings": 1,
+      "lines_scanned": 5,
+      "scan_time_ms": 51.16010003257543,
+      "has_issues": true,
+      "scanned_at": "2026-10-16T08:19:54.085608",
+      "by_severity": {
+        "high": 1
+      }
+    },
+    {
+      "scan_id": "4fd45a75-a381-4563-83ab-b2f9f19b8925",
+      "file_path": "demo/fixtures/python/command_fixed.py",
+      "language": "python",
+      "findings": 0,
+      "lines_scanned": 11,
+      "scan_time_ms": 1.846900035161525,
+      "has_issues": false,
+      "scanned_at": "2026-10-16T08:19:54.022985",
+      "by_severity": {}
+    },
+    {
+      "scan_id": "a2140eff-35e7-4f8b-bd00-25195087fb48",
+      "file_path": "demo/fixtures/python/command_vulnerable.py",
+      "language": "python",
+      "findings": 1,
+      "lines_scanned": 11,
+      "scan_time_ms": 5.33670000731945,
+      "has_issues": true,
+      "scanned_at": "2026-10-16T08:19:54.011769",
+      "by_severity": {
+        "critical": 1
+      }
+    },
+    {
+      "scan_id": "0b2e80e2-baeb-4f70-b997-19d83226d466",
+      "file_path": "demo/fixtures/python/sql_fixed.py",
+      "language": "python",
+      "findings": 0,
+      "lines_scanned": 8,
+      "scan_time_ms": 1.6586999990977347,
+      "has_issues": false,
+      "scanned_at": "2026-10-16T08:19:53.993252",
+      "by_severity": {}
+    },
+    {
+      "scan_id": "e6111ec1-84fd-453e-b54e-0f5e7c8462da",
+      "file_path": "demo/fixtures/python/sql_vulnerable.py",
+      "language": "python",
+      "findings": 1,
+      "lines_scanned": 8,
+      "scan_time_ms": 1.844200014602393,
+      "has_issues": true,
+      "scanned_at": "2026-10-16T08:19:53.981882",
+      "by_severity": {
+        "critical": 1
+      }
+    }
+  ]
+}

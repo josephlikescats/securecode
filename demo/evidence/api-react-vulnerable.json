@@ -1,0 +1,114 @@
+{
+  "request": {
+    "code": "// DEMO SOURCE ONLY: scan this file; do not run it.\nexport function Preview(props: { body: string }) {\n  return <section dangerouslySetInnerHTML={{ __html: props.body }} />;\n}\n",
+    "language": "tsx",
+    "file_path": "demo/fixtures/react/xss_vulnerable.tsx"
+  },
+  "response": {
+    "scan_id": "a22bab44-47fa-4051-8791-9ad35d123d24",
+    "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
+    "language": "tsx",
+    "findings": [
+      {
+        "id": "js-xss-react_3",
+        "category": "xss",
+        "severity": "high",
+        "title": "Cross-site scripting via React dangerouslySetInnerHTML",
+        "description": "Untrusted input from parameter props (line 2) reaches argument 0 of dangerouslySetInnerHTML (line 3) in Preview, via source -> attribute -> sink.",
+        "code_snippet": "return <section dangerouslySetInnerHTML={{ __html: props.body }} />;",
+        "line_number": 3,
+        "cwe_id": "CWE-79",
+        "confidence": 0.6,
+        "remediation": "Escape on output, or assign text rather than markup:\n    element.textContent = value   # instead of innerHTML\n    html.escape(value)            # server-side",
+        "references": [
+          "https://cwe.mitre.org/data/definitions/79.html",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+        ],
+        "source": "taint",
+        "rule_id": "js-xss-react",
+        "source_line": 2,
+        "source_symbol": "parameter props",
+        "sink_line": 3,
+        "sink_callee": "dangerouslySetInnerHTML",
+        "sink_arg_index": 0,
+        "flow": [
+          {
+            "kind": "source",
+            "symbol": "props",
+            "line": 2,
+            "detail": "function parameter, caller not in this file"
+          },
+          {
+            "kind": "attribute",
+            "symbol": "props.body",
+            "line": 3,
+            "detail": "property read"
+          },
+          {
+            "kind": "sink",
+            "symbol": "dangerouslySetInnerHTML",
+            "line": 3,
+            "detail": "argument 0 of dangerouslySetInnerHTML"
+          }
+        ],
+        "function_name": "Preview",
+        "offset_in_function": 1,
+        "function_body_hash": "8741eea3eb747831",
+        "sanitizers_seen": [],
+        "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
+        "invariant": "Untrusted input must be sanitised to a safe subset before being injected as raw HTML."
+      }
+    ],
+    "fingerprints": [
+      {
+        "fingerprint_id": "af_2031a0252ebdc13a",
+        "vulnerability_id": "js-xss-react_3",
+        "finding_id": "js-xss-react_3",
+        "source_location": {
+          "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
+          "line": 3,
+          "description": "untrusted input represented by the finding"
+        },
+        "sink_location": {
+          "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
+          "line": 3,
+          "description": "return <section dangerouslySetInnerHTML={{ __html: props.body }} />;"
+        },
+        "data_flow_path": [
+          "source: untrusted input near demo/fixtures/react/xss_vulnerable.tsx:3",
+          "propagation: return <section dangerouslySetInnerHTML={{ __html: props.body }} />;",
+          "sink: Cross-site scripting via React dangerouslySetInnerHTML at demo/fixtures/react/xss_vulnerable.tsx:3"
+        ],
+        "vulnerability_type": "cross_site_scripting",
+        "security_invariant": "Untrusted input must be escaped before it reaches an HTML or script sink.",
+        "patch_diff_signature": "unavailable",
+        "attack_type": "cross_site_scripting",
+        "malicious_inputs": [
+          "<script>alert(1)</script>",
+          "<img src=x onerror=alert(1)>"
+        ],
+        "benign_inputs": [
+          "Welcome, Alice",
+          "<b>Approved text</b>"
+        ],
+        "expected_pre_patch_behavior": "A malicious cross_site_scripting input reaches the vulnerable sink and may be interpreted unsafely.",
+        "expected_post_patch_behavior": "After a future patch, malicious inputs are blocked or neutralized; benign inputs remain valid. Render untrusted content as escaped text; harmless content remains readable.",
+        "expected_safe_behavior": "Render untrusted content as escaped text; harmless content remains readable.",
+        "verification_steps": [
+          "Run the vulnerable path with every malicious input and verify it is rejected or neutralized.",
+          "Run the same path with every benign input and verify its expected result is preserved.",
+          "Re-scan the patched code and confirm the invariant holds and this finding is absent."
+        ],
+        "confidence": 0.9
+      }
+    ],
+    "scan_time_ms": 32.351700006984174,
+    "lines_scanned": 4,
+    "has_issues": true,
+    "functions_analyzed": 1,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 0,
+    "scanned_at": "2026-10-16T08:19:54.140981"
+  }
+}

@@ -29,6 +29,9 @@ from typing import Iterable, Optional
 
 from src.analysis.engine import iter_source_files, language_for
 
+# git can block indefinitely: a repository with a credential-requiring remote
+# will sit at a password prompt forever when stdin is inherited. Every call
+# here is bounded and runs with prompting disabled.
 GIT_TIMEOUT = 60
 
 
@@ -63,6 +66,12 @@ def _git(args: list[str], cwd: str) -> str:
     return completed.stdout
 
 
+# The fork point, not the tip of the base branch.
+#
+# Diffing against the tip would report every change that landed on main since
+# this branch started as though the branch had made it, so a developer would
+# be gated on other people's commits. `git merge-base` gives the commit the
+# branch actually diverged from.
 def _merge_base(base: str, cwd: str) -> Optional[str]:
     """The fork point, so a scan does not flag findings from the base branch.
 
@@ -82,6 +91,9 @@ def _merge_base(base: str, cwd: str) -> Optional[str]:
         return None
 
 
+# Files changed since the fork point. Deleted files are dropped: a path that
+# no longer exists cannot be scanned, and treating its absence as an error
+# would fail builds for ordinary cleanups.
 def changed_files(root: str, base: str) -> tuple[list[str], list[str]]:
     """Source files changed against ``base``.
 
@@ -137,6 +149,13 @@ def changed_files(root: str, base: str) -> tuple[list[str], list[str]]:
     return paths, notes
 
 
+# Turn the paths the user gave into the concrete list to analyse, and record
+# how that decision was made.
+#
+# The notes this returns end up in the report, which matters more than it
+# looks: a clean result from a diff-scoped scan means "clean in the files you
+# changed", not "clean". A report that does not say which it was invites the
+# stronger reading.
 def select_files(
     roots: Iterable[str], diff_base: Optional[str] = None
 ) -> tuple[list[str], str, list[str]]:

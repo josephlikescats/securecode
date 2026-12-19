@@ -1,0 +1,22 @@
+{
+  "request": {
+    "code": "# DEMO SOURCE ONLY: scan this file; do not run it.\nimport sqlite3\n\n\ndef lookup_user():\n    user_id = input(\"User ID: \")\n    cursor = sqlite3.connect(\":memory:\").cursor()\n    cursor.execute(\"SELECT name FROM users WHERE id = ?\", (user_id,))\n",
+    "language": "python",
+    "file_path": "demo/fixtures/python/sql_fixed.py"
+  },
+  "response": {
+    "scan_id": "0b2e80e2-baeb-4f70-b997-19d83226d466",
+    "file_path": "demo/fixtures/python/sql_fixed.py",
+    "language": "python",
+    "findings": [],
+    "fingerprints": [],
+    "scan_time_ms": 1.6586999990977347,
+    "lines_scanned": 8,
+    "has_issues": false,
+    "functions_analyzed": 1,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 0,
+    "scanned_at": "2026-10-16T08:19:53.993252"
+  }
+}

@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SecureCode study guide</title>
+<meta name="claude:search" content="An interactive study guide for a DevSecOps taint-analysis security scanner project. Walks from zero through parse trees, taint sources and sinks, the CI gate, SARIF reporting and a fingerprint-stability research study, with a step-through flow tracer, a regex-versus-parse-tree comparison and viva drill cards. Used to revise for a project defence and to rehearse cross-questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a sticky contents rail on the left, one long study document on
+   the right. Everything is on the page at rest so it can be searched, printed
+   or exported; the rail only jumps. */
+:root {
+  color-scheme: light;
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f5f7fb;
+  --ink: #111726;
+  --ink-dim: #4a5569;
+  --ink-faint: #78839a;
+  --line: #d9e0ea;
+  --line-soft: #e8edf4;
+  --accent: #2743c9;
+  --accent-soft: #e6eafc;
+  --crit: #c0283a;
+  --high: #b25a16;
+  --safe: #15795a;
+  --info: #1f6bb5;
+  --taint: #b25a16;
+  --shadow: 0 1px 2px rgba(17,23,38,.06), 0 8px 24px -12px rgba(17,23,38,.18);
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e1320;
+    --surface: #161c2b;
+    --surface-2: #1d2436;
+    --ink: #eaeefa;
+    --ink-dim: #a3aec5;
+    --ink-faint: #6d7893;
+    --line: #283149;
+    --line-soft: #202840;
+    --accent: #7b93ff;
+    --accent-soft: #1b2342;
+    --crit: #ff6b7a;
+    --high: #e8974d;
+    --safe: #45c99a;
+    --info: #5fa8e8;
+    --taint: #e8974d;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -14px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1320;
+  --surface: #161c2b;
+  --surface-2: #1d2436;
+  --ink: #eaeefa;
+  --ink-dim: #a3aec5;
+  --ink-faint: #6d7893;
+  --line: #283149;
+  --line-soft: #202840;
+  --accent: #7b93ff;
+  --accent-soft: #1b2342;
+  --crit: #ff6b7a;
+  --high: #e8974d;
+  --safe: #45c99a;
+  --info: #5fa8e8;
+  --taint: #e8974d;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -14px rgba(0,0,0,.6);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { text-wrap: balance; margin: 0; letter-spacing: -0.015em; }
+p { margin: 0 0 1em; }
+p:last-child { margin-bottom: 0; }
+a { color: var(--accent); }
+code, pre, kbd { font-family: var(--mono); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 36px; max-width: 1240px; margin: 0 auto; padding: 0 20px 96px; }
+@media (max-width: 920px) { .shell { grid-template-columns: 1fr; gap: 0; padding: 0 16px 72px; } }
+
+/* ---------- contents rail ---------- */
+.rail { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 0 32px; }
+@media (max-width: 920px) { .rail { position: static; max-height: none; padding: 20px 0 0; } }
+.rail-title { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 12px; }
+.rail ol { list-style: none; margin: 0; padding: 0; counter-reset: mod; }
+.rail li { counter-increment: mod; }
+.rail a {
+  display: flex; gap: 9px; align-items: baseline;
+  padding: 5px 9px; border-radius: 6px; text-decoration: none;
+  color: var(--ink-dim); font-size: 13.5px; line-height: 1.35;
+  border-left: 2px solid transparent;
+}
+.rail a::before { content: counter(mod, decimal-leading-zero); font-family: var(--mono); font-size: 10.5px; color: var(--ink-faint); }
+.rail a:hover { background: var(--surface-2); color: var(--ink); }
+.rail a.on { color: var(--accent); border-left-color: var(--accent); background: var(--accent-soft); }
+.rail-progress { margin-top: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.rail-progress .bar { height: 5px; border-radius: 99px; background: var(--line-soft); overflow: hidden; margin-top: 8px; }
+.rail-progress .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s ease; }
+
+/* ---------- document ---------- */
+main { padding-top: 28px; min-width: 0; }
+.masthead { padding: 14px 0 30px; border-bottom: 1px solid var(--line); margin-bottom: 36px; }
+.eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+.masthead h1 { font-size: clamp(30px, 4.4vw, 44px); font-weight: 700; line-height: 1.08; }
+.lede { font-size: 17.5px; color: var(--ink-dim); max-width: 64ch; margin-top: 14px; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.tag { font-family: var(--mono); font-size: 11.5px; padding: 4px 9px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-dim); }
+
+section { margin-bottom: 56px; scroll-margin-top: 20px; }
+section > h2 { font-size: 25px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: baseline; gap: 11px; }
+section > h2 .num { font-family: var(--mono); font-size: 13px; color: var(--ink-faint); font-weight: 500; }
+.section-sub { color: var(--ink-faint); font-size: 14px; margin-bottom: 20px; font-family: var(--mono); }
+.prose { max-width: 68ch; }
+.prose h3 { font-size: 17px; font-weight: 600; margin: 26px 0 8px; }
+.prose ul, .prose ol { margin: 0 0 1em; padding-left: 20px; }
+.prose li { margin-bottom: .4em; }
+.prose strong { font-weight: 600; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 18px 20px; box-shadow: var(--shadow); margin: 20px 0; }
+.card > h3:first-child { margin-top: 0; }
+.card-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px; }
+
+.keypoint { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 14px 18px; border-radius: 0 9px 9px 0; margin: 20px 0; }
+.keypoint .card-label { color: var(--accent); }
+.warn { border-left: 3px solid var(--crit); background: color-mix(in srgb, var(--crit) 9%, var(--surface)); padding: 14px 18px; border-radius: 0 9px 9px 0; margin: 20px 0; }
+.warn .card-label { color: var(--crit); }
+
+pre { margin: 0; overflow-x: auto; font-size: 13px; line-height: 1.68; }
+.codebox { background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin: 16px 0; }
+.codebox header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 13px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); flex-wrap: wrap; }
+.codebox .body { padding: 11px 0; overflow-x: auto; }
+.cl { display: flex; gap: 0; padding: 0 13px; white-space: pre; font-family: var(--mono); font-size: 13px; line-height: 1.7; border-left: 2px solid transparent; }
+.cl .ln { width: 2.4em; flex: none; text-align: right; color: var(--ink-faint); user-select: none; padding-right: 13px; font-size: 11.5px; }
+.cl.hot { background: color-mix(in srgb, var(--taint) 15%, transparent); border-left-color: var(--taint); }
+.cl.sinkline { background: color-mix(in srgb, var(--crit) 15%, transparent); border-left-color: var(--crit); }
+.cl.safeline { background: color-mix(in srgb, var(--safe) 14%, transparent); border-left-color: var(--safe); }
+.cl.falsehit { background: color-mix(in srgb, var(--crit) 12%, transparent); border-left-color: var(--crit); }
+.cl.dim { opacity: .45; }
+
+.btn { font-family: var(--sans); font-size: 13.5px; font-weight: 500; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: background .15s, border-color .15s; }
+.btn:hover { background: var(--surface-2); border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); }
+:root[data-theme="dark"] .btn.primary, :root:not([data-theme="light"]) .btn.primary { color: #0e1320; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .btn.primary { color: #fff; } }
+.btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
+
+.steps { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
+.step { display: grid; grid-template-columns: 56px 118px 1fr; gap: 12px; align-items: baseline; padding: 8px 11px; border-radius: 7px; font-size: 13.5px; border: 1px solid transparent; }
+.step .sline { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); }
+.step .skind { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.step.active { background: var(--accent-soft); border-color: var(--accent); }
+.step.done { opacity: .62; }
+@media (max-width: 620px) { .step { grid-template-columns: 48px 1fr; } .step .sdesc { grid-column: 1 / -1; } }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--line); border-radius: 9px; }
+th, td { text-align: left; padding: 8px 13px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+th { font-family: var(--mono); font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-faint); font-weight: 500; background: var(--surface-2); }
+tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; }
+
+.pill { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 500; }
+.pill.crit { background: color-mix(in srgb, var(--crit) 16%, transparent); color: var(--crit); }
+.pill.high { background: color-mix(in srgb, var(--high) 18%, transparent); color: var(--high); }
+.pill.safe { background: color-mix(in srgb, var(--safe) 16%, transparent); color: var(--safe); }
+.pill.info { background: color-mix(in srgb, var(--info) 16%, transparent); color: var(--info); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin: 18px 0; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 15px 17px; }
+.tile .k { font-family: var(--mono); font-size: 26px; font-weight: 600; line-height: 1.1; }
+.tile .t { font-size: 13px; color: var(--ink-dim); margin-top: 5px; }
+.tile .src { font-family: var(--mono); font-size: 10.5px; color: var(--ink-faint); margin-top: 8px; }
+
+details.drill { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); margin-bottom: 9px; overflow: hidden; }
+details.drill > summary { cursor: pointer; padding: 12px 16px; font-weight: 500; font-size: 14.5px; list-style: none; display: flex; gap: 10px; align-items: baseline; }
+details.drill > summary::-webkit-details-marker { display: none; }
+details.drill > summary::before { content: "?"; font-family: var(--mono); font-size: 11px; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; width: 17px; height: 17px; display: inline-grid; place-items: center; flex: none; transform: translateY(2px); }
+details.drill[open] > summary { border-bottom: 1px solid var(--line-soft); background: var(--surface-2); }
+details.drill .ans { padding: 13px 16px 15px; font-size: 14px; color: var(--ink-dim); }
+details.drill .ans strong { color: var(--ink); }
+details.drill.hard > summary::before { content: "!"; color: var(--crit); border-color: var(--crit); }
+.drill-tag { font-family: var(--mono); font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-faint); margin-left: auto; flex: none; }
+
+.checkline { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--ink-dim); margin-top: 20px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.checkline input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 8px; margin: 18px 0; overflow-x: auto; }
+.diagram svg { display: block; min-width: 660px; width: 100%; height: auto; }
+
+.theme-toggle { position: fixed; top: 14px; right: 14px; z-index: 20; }
+@media (max-width: 920px) { .theme-toggle { position: static; margin: 14px 0 0; } }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media print { .rail, .theme-toggle, .btn-row { display: none; } .shell { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Contents">
+    <div class="rail-title">Study guide</div>
+    <ol id="rail-list"></ol>
+    <div class="rail-progress">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--ink-faint)">Marked as learnt</div>
+      <div style="font-size:13.5px;margin-top:3px"><span id="prog-count">0</span> of <span id="prog-total">0</span></div>
+      <div class="bar"><i id="prog-bar"></i></div>
+    </div>
+    <button class="btn theme-toggle" id="theme-btn" type="button" style="margin-top:16px">Switch theme</button>
+  </nav>
+
+  <main>
+    <header class="masthead">
+      <div class="eyebrow">Major project &middot; external review preparation</div>
+      <h1>SecureCode: how it works, end to end</h1>
+      <p class="lede">A taint-analysis security scanner for Python and JavaScript that runs in CI,
+        traces untrusted input to dangerous uses, and fails a build before the code is reviewed.
+        This guide assumes you know nothing and ends with you able to defend every claim in it.</p>
+      <div class="meta-row">
+        <span class="tag">29 sink rules</span>
+        <span class="tag">11 CWE classes</span>
+        <span class="tag">436 tests passing</span>
+        <span class="tag">Python + JS/TS/TSX</span>
+        <span class="tag">39-repo study corpus</span>
+      </div>
+    </header>
+
+    <!-- ============ 1 ============ -->
+    <section id="m-problem">
+      <h2><span class="num">01</span> The problem we set out to solve</h2>
+      <div class="section-sub">Why a scanner, and why in the pipeline</div>
+      <div class="prose">
+        <p>A <strong>vulnerability</strong> is not a crash. It is code that lets an attacker make the
+          program do something it was never meant to do, by sending input the programmer assumed
+          would be harmless. The classic shape is always the same: data arrives from outside the
+          program, travels through it unchecked, and ends up somewhere it is interpreted as
+          <em>instructions</em> instead of <em>data</em>.</p>
+
+        <h3>A worked example in one line</h3>
+        <p>A web page asks for a user id. The code builds a database query by gluing that id into a
+          string. Send <code>1</code> and you get user 1. Send <code>1 OR 1=1</code> and the database
+          cheerfully returns every user, because the quote marks you expected to contain the value
+          were never there.</p>
+
+        <div class="keypoint">
+          <div class="card-label">The one sentence to remember</div>
+          Nearly every injection bug is the same bug: <strong>untrusted input reaching a place where
+          it is parsed as code</strong>. Different names (SQL injection, command injection, XSS) are
+          just different places.
+        </div>
+
+        <h3>Why catching it manually does not scale</h3>
+        <ul>
+          <li>A reviewer reading a diff sees the line, not where the value came from three functions
+            earlier, or in another file.</li>
+          <li>The dangerous call often looks completely ordinary. <code>cursor.execute(query)</code>
+            is correct code most of the time.</li>
+          <li>People forget. A check that depends on someone remembering to run it is not a control.</li>
+        </ul>
+        <p>So the scan belongs in the pipeline: it runs on every push, with no one choosing to run it,
+          and it can refuse to let the change merge.</p>
+
+        <h3>Where "DevSecOps" comes in</h3>
+        <p>DevOps automated build and deploy. DevSecOps adds the security check to the same automated
+          path, so a security defect is caught at the same moment as a failing unit test — by the
+          person who wrote it, while they still remember writing it. That shift is the whole point,
+          and it is the part our project actually demonstrates.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-problem"><label for="ck-m-problem">I can explain what a vulnerability is and why the check belongs in CI</label></div>
+    </section>
+
+    <!-- ============ 2 ============ -->
+    <section id="m-regex">
+      <h2><span class="num">02</span> Why pattern matching is not good enough</h2>
+      <div class="section-sub">The decision the whole project rests on</div>
+      <div class="prose">
+        <p>The obvious way to find <code>cursor.execute(...)</code> is to search for that text. Our
+          first version did exactly that, and we threw it away. Here is why, on one file.</p>
+      </div>
+
+      <div class="btn-row" role="group" aria-label="Detection method">
+        <button class="btn" id="btn-regex" type="button" aria-pressed="false">Text search</button>
+        <button class="btn" id="btn-ast" type="button" aria-pressed="true">Parse tree (what we do)</button>
+        <span id="regex-verdict" style="font-family:var(--mono);font-size:12.5px;color:var(--ink-faint)"></span>
+      </div>
+
+      <div class="codebox">
+        <header><span>app/reports.py</span><span id="regex-count"></span></header>
+        <div class="body" id="regex-code"></div>
+      </div>
+
+      <div class="prose">
+        <p id="regex-explain"></p>
+        <div class="keypoint">
+          <div class="card-label">The argument that wins the room</div>
+          Text search cannot tell a <strong>call</strong> from a <strong>mention</strong>. A comment,
+          a docstring, a log message and a variable named <code>execute</code> all match the pattern.
+          A parse tree knows which one is actually a function call, because the grammar says so.
+        </div>
+        <p>The reverse failure matters just as much. Text search fires on every
+          <code>cursor.execute</code> whether the value in it is dangerous or not, so a team drowns in
+          false alarms and stops reading the output. A scanner nobody reads is worth nothing.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-regex"><label for="ck-m-regex">I can argue parse tree versus text search with an example</label></div>
+    </section>
+
+    <!-- ============ 3 ============ -->
+    <section id="m-parse">
+      <h2><span class="num">03</span> Turning source code into a tree</h2>
+      <div class="section-sub">AST for Python, tree-sitter for JavaScript</div>
+      <div class="prose">
+        <p>Before any analysis, the file becomes a <strong>parse tree</strong>: a structure where every
+          piece of the program is a labelled node with known children. <code>cursor.execute(query)</code>
+          is not 22 characters; it is a <em>Call</em> node, whose function is an <em>Attribute</em>
+          (<code>execute</code> on <code>cursor</code>), with one argument that is a <em>Name</em>.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Language</th><th>Parser</th><th>Why that one</th></tr></thead>
+            <tbody>
+              <tr><td>Python</td><td><code>ast</code> (standard library)</td><td>Ships with Python, matches the exact grammar of the version running, no dependency to justify.</td></tr>
+              <tr><td>JavaScript, TypeScript, TSX</td><td>tree-sitter</td><td>Error-tolerant: it still produces a usable tree for a file with a syntax error, and it handles JSX.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>The thing an examiner may push on</h3>
+        <p>An earlier design matched braces to work out where a function ended. It breaks on this:</p>
+      </div>
+      <div class="codebox">
+        <header><span>why brace matching fails</span></header>
+        <div class="body"><div class="cl"><span class="ln">1</span>function outer(req) {</div><div class="cl sinkline"><span class="ln">2</span>  const decoy = "function fake() { return 1; }";</div><div class="cl"><span class="ln">3</span>  fs.readFileSync(req.query.file);</div><div class="cl"><span class="ln">4</span>}</div></div>
+      </div>
+      <div class="prose">
+        <p>A brace counter ends <code>outer</code> at the brace inside the string on line 2 and loses
+          the real sink on line 3. tree-sitter knows line 2 is a string literal, so the function still
+          ends at line 4. We have a test for exactly this case.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-parse"><label for="ck-m-parse">I can say what a parse tree is and why we use two parsers</label></div>
+    </section>
+
+    <!-- ============ 4 ============ -->
+    <section id="m-taint">
+      <h2><span class="num">04</span> Taint analysis: the core idea</h2>
+      <div class="section-sub">Source, propagation, sink</div>
+      <div class="prose">
+        <p>Three words carry the whole technique.</p>
+        <div class="grid2">
+          <div class="tile"><div class="k" style="color:var(--taint)">Source</div><div class="t">Where untrusted data enters: a request parameter, a form field, a command-line argument, stdin.</div></div>
+          <div class="tile"><div class="k" style="color:var(--accent)">Propagation</div><div class="t">How it travels: assignment, string concatenation, f-strings, being passed to another function.</div></div>
+          <div class="tile"><div class="k" style="color:var(--crit)">Sink</div><div class="t">Where it becomes dangerous: a query, a shell command, a file path, HTML output.</div></div>
+        </div>
+        <p>Data is called <strong>tainted</strong> from the moment it leaves a source. The analyser
+          carries that mark through every operation. If a tainted value arrives at a sink without
+          passing through something that neutralises it, that is a finding — and the analyser can
+          print the whole route, which is what makes the result reviewable rather than a guess.</p>
+
+        <h3>Trace it yourself</h3>
+        <p>This is the real fixture from our repository and the real flow our scanner reports.
+          Step through it.</p>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn primary" id="trace-step" type="button">Step forward</button>
+        <button class="btn" id="trace-all" type="button">Show whole flow</button>
+        <button class="btn" id="trace-reset" type="button">Reset</button>
+      </div>
+
+      <div class="codebox">
+        <header><span>demo/fixtures/python/sql_vulnerable.py</span><span id="trace-pos"></span></header>
+        <div class="body" id="trace-code"></div>
+      </div>
+      <div class="steps" id="trace-steps"></div>
+
+      <div class="prose">
+        <div class="card">
+          <div class="card-label">What the scanner actually prints</div>
+          <pre style="color:var(--ink-dim)">[CRIT] SQL injection  [CWE-89 py-sqli]
+       sql_vulnerable.py:8 in lookup_user
+         line     6  source       input  -- Process stdin
+         line     6  assign       user_id  -- assignment
+         line     8  concat       add  -- binary operation
+         line     8  sink         cursor.execute  -- argument 0 of cursor.execute
+       sink: argument 0 of cursor.execute   confidence 1.00</pre>
+        </div>
+        <p>Note what is in there: two <em>different</em> line numbers for source and sink, the
+          operation that joined them, and which argument of which call it landed in. That is the
+          evidence a reviewer needs to agree or disagree.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-taint"><label for="ck-m-taint">I can trace source to sink on a file and name each step</label></div>
+    </section>
+
+    <!-- ============ 5 ============ -->
+    <section id="m-argument">
+      <h2><span class="num">05</span> The insight: which argument, not which function</h2>
+      <div class="section-sub">How a real fix is told from a cosmetic edit</div>
+      <div class="prose">
+        <p>This is the most important technical idea in the project, and the one most likely to be
+          cross-questioned. The fix for SQL injection does not remove
+          <code>cursor.execute</code>. The call stays. What changes is <em>which argument</em> the
+          untrusted value reaches.</p>
+      </div>
+
+      <div class="grid2" style="align-items:start">
+        <div>
+          <div class="codebox" style="margin-top:0">
+            <header><span>vulnerable</span><span class="pill crit">1 finding &middot; exit 1</span></header>
+            <div class="body"><div class="cl"><span class="ln">6</span>uid = request.args.get("id")</div><div class="cl sinkline"><span class="ln">7</span>q = "SELECT * FROM users WHERE id = " + uid</div><div class="cl sinkline"><span class="ln">8</span>cursor.execute(q)</div></div>
+          </div>
+          <p style="font-size:13.5px;color:var(--ink-dim)">Tainted value reaches <strong>argument 0</strong>, the statement itself. It can add clauses.</p>
+        </div>
+        <div>
+          <div class="codebox" style="margin-top:0">
+            <header><span>fixed</span><span class="pill safe">0 findings &middot; exit 0</span></header>
+            <div class="body"><div class="cl"><span class="ln">6</span>uid = request.args.get("id")</div><div class="cl safeline"><span class="ln">7</span>q = "SELECT * FROM users WHERE id = ?"</div><div class="cl safeline"><span class="ln">8</span>cursor.execute(q, (uid,))</div></div>
+          </div>
+          <p style="font-size:13.5px;color:var(--ink-dim)">Tainted value reaches <strong>argument 1</strong>, the parameter tuple. The driver sends it as data.</p>
+        </div>
+      </div>
+
+      <div class="prose">
+        <div class="keypoint">
+          <div class="card-label">Say this if asked how you avoid false confidence</div>
+          Every sink rule names the <strong>dangerous argument positions</strong>, not just a function
+          name. Taint in argument 0 of <code>execute</code> is a finding; taint in argument 1 is
+          correct parameterised code. A scanner keyed on the function name alone cannot tell those
+          apart, so it either misses the fix or flags the fixed version forever.
+        </div>
+        <p>The same rule shape handles the awkward cases. <code>subprocess.run(cmd)</code> is safe:
+          the list form never goes through a shell. <code>subprocess.run(cmd, shell=True)</code> is a
+          sink. So the rule carries a <em>required keyword</em> as well, and
+          <code>yaml.load(data, Loader=SafeLoader)</code> carries a <em>safe keyword</em> that
+          switches the sink off.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-argument"><label for="ck-m-argument">I can explain argument-position sensitivity and why it matters</label></div>
+    </section>
+
+    <!-- ============ 6 ============ -->
+    <section id="m-rules">
+      <h2><span class="num">06</span> The rule catalogue</h2>
+      <div class="section-sub">What the scanner knows, counted honestly</div>
+      <div class="prose">
+        <p>Rules are data, not code. Each one matches a <em>resolved access path</em> —
+          <code>os.system</code>, <code>*.execute</code>, <code>req.query.*</code> — against what the
+          parse tree says a call actually targets, after following imports and aliases.</p>
+      </div>
+      <div class="grid2">
+        <div class="tile"><div class="k">29</div><div class="t">sink rules in total</div><div class="src">15 Python, 14 JavaScript/TypeScript</div></div>
+        <div class="tile"><div class="k">11</div><div class="t">CWE classes covered</div><div class="src">CWE-89, 78, 79, 22, 502, 95, 918, 601, 611, 798, 1336</div></div>
+        <div class="tile"><div class="k">11</div><div class="t">source rules</div><div class="src">6 Python, 5 JavaScript</div></div>
+        <div class="tile"><div class="k">12</div><div class="t">sanitiser rules</div><div class="src">6 Python, 6 JavaScript</div></div>
+      </div>
+      <div class="prose">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Kind</th><th>Examples</th><th>Means</th></tr></thead>
+            <tbody>
+              <tr><td>Source</td><td><code>request.args.*</code>, <code>req.query.*</code>, <code>input</code>, <code>sys.argv.*</code>, <code>location.search</code></td><td>Untrusted from here on</td></tr>
+              <tr><td>Sink</td><td><code>*.execute</code>, <code>os.system</code>, <code>eval</code>, <code>pickle.loads</code>, <code>*.innerHTML</code>, <code>fs.readFileSync</code></td><td>Dangerous if reached</td></tr>
+              <tr><td>Sanitiser</td><td><code>int</code>, <code>parseInt</code>, <code>shlex.quote</code>, <code>html.escape</code>, <code>DOMPurify.sanitize</code></td><td>Neutralises, for a stated CWE</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Sanitisers are scoped. <code>html.escape</code> defuses cross-site scripting; it does
+          nothing for SQL injection, and the catalogue says so, so escaping HTML cannot accidentally
+          silence a database bug.</p>
+        <div class="warn">
+          <div class="card-label">Known limit &mdash; volunteer this before you are asked</div>
+          29 hand-written rules is the ceiling on what can be found, and we measured it. On one real
+          application, only <strong>43 of 5,568</strong> analysed function summaries (0.8%) carried a
+          parameter to a sink the catalogue names. Real code calls framework and ORM methods that are
+          not in our list. The next real improvement is deriving sinks from a project's installed
+          dependencies, not deeper analysis.
+        </div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-rules"><label for="ck-m-rules">I know the catalogue counts and the coverage limit</label></div>
+    </section>
+
+    <!-- ============ 7 ============ -->
+    <section id="m-interproc">
+      <h2><span class="num">07</span> Following data between functions and files</h2>
+      <div class="section-sub">Summaries, and the bug that hid most of them</div>
+      <div class="prose">
+        <p>Real flows rarely sit in one function. A route handler takes the request, hands a value to
+          a service, which hands it to a repository, which runs the query. Three files, one bug.</p>
+        <p>The analyser handles this with <strong>function summaries</strong>. Each function is
+          analysed once to answer two questions: does any parameter reach a sink, and does any
+          parameter come back out of the return value? At a call site, those answers let taint cross
+          the boundary without re-analysing the callee.</p>
+
+        <div class="card">
+          <div class="card-label">Where the finding is reported</div>
+          <p style="margin:0">The <strong>source</strong> is attributed to the caller, where the
+            untrusted value actually entered. The <strong>sink</strong> is attributed to the callee,
+            where the dangerous call actually is. Getting this the wrong way round was a real bug we
+            fixed: the sink was being reported at the call site, which pointed reviewers at innocent
+            code.</p>
+        </div>
+
+        <h3>The off-by-one that mattered</h3>
+        <p>In Python, a method's parameter 0 is <code>self</code>, which the call site does not pass.
+          The interprocedural check compared callee parameter indices to caller argument indices
+          directly, so <em>every method call was off by one</em> and the flow was dropped. In
+          object-oriented Python, method-mediated flows never failed a build.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Project</th><th class="num">Before</th><th class="num">After</th></tr></thead>
+            <tbody>
+              <tr><td>Apache Airflow</td><td class="num">66</td><td class="num">69</td></tr>
+              <tr><td>CKAN</td><td class="num">37</td><td class="num">42</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Worth knowing the honest counterpart: whole-program analysis across modules
+          <em>resolved</em> plenty of calls (2,880 on one project) but found <strong>zero extra
+          findings</strong> on three real applications at about 1.9&times; the runtime. It is correct,
+          and our tests prove a three-file chain resolves; those codebases just are not that shape.
+          The catalogue, not the analysis depth, is the limit.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-interproc"><label for="ck-m-interproc">I can explain summaries and where source and sink get attributed</label></div>
+    </section>
+
+    <!-- ============ 8 ============ -->
+    <section id="m-confidence">
+      <h2><span class="num">08</span> Confidence, and findings that do not fail the build</h2>
+      <div class="section-sub">The difference between real and reachable</div>
+      <div class="prose">
+        <p>If a function takes a parameter and puts it straight into a sink, but no caller is visible
+          in the file, is that a bug? Honestly: unknown. The code <em>is</em> dangerous if an
+          attacker can reach it, and harmless if only trusted code calls it.</p>
+        <p>We report these, mark them <strong>unconfirmed source</strong>, discount confidence to
+          0.60, and <strong>they do not fail the build by default</strong>. You can opt in with
+          <code>--include-unresolved</code>.</p>
+        <div class="keypoint">
+          <div class="card-label">Why this is the right call, not a cop-out</div>
+          A gate that fires on unconfirmed findings gets switched off within a week. A gate that
+          fires only on flows with a real, traced entry point stays on. We still print the
+          unconfirmed ones, so nothing is hidden — they just do not get to block a release.
+        </div>
+        <p>Similarly, a flow that reaches a sanitiser is marked <strong>suppressed</strong> rather
+          than deleted. That matters: it lets us tell "this was fixed" from "we lost track of it",
+          which is a distinction the research half of the project depends on.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-confidence"><label for="ck-m-confidence">I can defend why unconfirmed findings do not gate</label></div>
+    </section>
+
+    <!-- ============ 9 ============ -->
+    <section id="m-gate">
+      <h2><span class="num">09</span> The gate: how a build gets refused</h2>
+      <div class="section-sub">Exit codes, severity, baselines, diff scope</div>
+      <div class="prose">
+        <p>Everything above produces findings. The gate turns findings into a decision, and a decision
+          into an exit code, which is the only thing a CI system actually understands.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="num">Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td class="num">0</td><td>Nothing at or above the threshold. The build proceeds.</td></tr>
+              <tr><td class="num">1</td><td>Findings at or above the threshold. The build fails.</td></tr>
+              <tr><td class="num">2</td><td>The scan could not be performed. Not the same as "clean", and deliberately a different code.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>The four controls</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Flag</th><th>What it does</th><th>Why it exists</th></tr></thead>
+            <tbody>
+              <tr><td><code>--fail-on high</code></td><td>Lowest severity that fails. Default <code>high</code>.</td><td>Teams tune strictness without editing rules.</td></tr>
+              <tr><td><code>--diff-base origin/main</code></td><td>Scan only files changed since the fork point.</td><td>You answer for what you touched, not the backlog you inherited.</td></tr>
+              <tr><td><code>--baseline file.json</code></td><td>Treat listed findings as accepted.</td><td>Lets a team adopt the tool on a legacy codebase without 400 failures on day one.</td></tr>
+              <tr><td><code>--include-unresolved</code></td><td>Let unconfirmed findings fail too.</td><td>For teams who want maximum strictness.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-label">A detail worth mentioning unprompted</div>
+          <p style="margin:0">The baseline matches findings by a <strong>stable key</strong> built from
+            the rule, the sink callee, the argument index, the enclosing function and the source
+            symbol — <em>not</em> by file and line. So reformatting a file, or adding a comment above
+            it, does not make the whole baseline go stale. That design choice is also exactly what the
+            research half of this project measures.</p>
+        </div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-gate"><label for="ck-m-gate">I know all three exit codes and all four gate controls</label></div>
+    </section>
+
+    <!-- ============ 10 ============ -->
+    <section id="m-arch">
+      <h2><span class="num">10</span> The architecture, in one picture</h2>
+      <div class="section-sub">What to draw on the single sheet</div>
+      <div class="diagram">
+        <svg viewBox="0 0 980 300" role="img" aria-label="Pipeline from source files through parsing, taint analysis, gating and reporting">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+            </marker>
+          </defs>
+          <g font-family="IBM Plex Mono, monospace" font-size="11.5" color="var(--ink-faint)">
+            <!-- row 1 -->
+            <g>
+              <rect x="8" y="22" width="132" height="58" rx="7" fill="var(--surface-2)" stroke="var(--line)"/>
+              <text x="74" y="46" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600">Source files</text>
+              <text x="74" y="63" text-anchor="middle" fill="var(--ink-faint)">.py .js .ts .tsx</text>
+            </g>
+            <line x1="144" y1="51" x2="182" y2="51" stroke="var(--line)" stroke-width="1.5" marker-end="url(#ar)" color="var(--line)"/>
+            <g>
+              <rect x="186" y="22" width="150" height="58" rx="7" fill="var(--surface-2)" stroke="var(--line)"/>
+              <text x="261" y="42" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600">Parse</text>
+              <text x="261" y="58" text-anchor="middle" fill="var(--ink-faint)">ast / tree-sitter</text>
+              <text x="261" y="72" text-anchor="middle" fill="var(--ink-faint)">parse tree</text>
+            </g>
+            <line x1="340" y1="51" x2="378" y2="51" stroke="var(--line)" stroke-width="1.5" marker-end="url(#ar)" color="var(--line)"/>
+            <g>
+              <rect x="382" y="12" width="186" height="78" rx="7" fill="var(--accent-soft)" stroke="var(--accent)"/>
+              <text x="475" y="34" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600">Taint analysis</text>
+              <text x="475" y="51" text-anchor="middle" fill="var(--ink-dim)">source &#8594; propagation</text>
+              <text x="475" y="66" text-anchor="middle" fill="var(--ink-dim)">&#8594; sink, per argument</text>
+              <text x="475" y="81" text-anchor="middle" fill="var(--ink-faint)">+ function summaries</text>
+            </g>
+            <line x1="572" y1="51" x2="610" y2="51" stroke="var(--line)" stroke-width="1.5" marker-end="url(#ar)" color="var(--line)"/>
+            <g>
+              <rect x="614" y="22" width="150" height="58" rx="7" fill="var(--surface-2)" stroke="var(--line)"/>
+              <text x="689" y="46" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600">ScanReport</text>
+              <text x="689" y="63" text-anchor="middle" fill="var(--ink-faint)">findings + flows</text>
+            </g>
+
+            <!-- rules feed -->
+            <g>
+              <rect x="382" y="118" width="186" height="52" rx="7" fill="var(--surface)" stroke="var(--line)" stroke-dasharray="3 3"/>
+              <text x="475" y="139" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600">Rule catalogue</text>
+              <text x="475" y="156" text-anchor="middle" fill="var(--ink-faint)">29 sinks / 11 sources / 12 sanitisers</text>
+            </g>
+            <line x1="475" y1="114" x2="475" y2="96" stroke="var(--line)" stroke-width="1.5" marker-end="url(#ar)" color="var(--line)"/>
+
+            <!-- gate -->
+            <line x1="689" y1="84" x2="689" y2="126" stroke="var(--line)" stroke-width="1.5" marker-end="url(#ar)" color="var(--line)"/>
+            <g>
+              <rect x="604" y="130" width="170" height="64" rx="7" fill="var(--surface-2)" stroke="var(--line)"/>
+              <text x="689" y="151" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600">Gate</text>
+              <text x="689" y="167" text-anchor="middle" fill="var(--ink-faint)">severity / baseline</text>
+              <text x="689" y="182" text-anchor="middle" fill="var(--ink-faint)">diff scope</text>
+            </g>
+
+            <!-- outputs -->
+            <line x1="778" y1="162" x2="816" y2="162" stroke="var(--line)" stroke-width="1.5" marker-end="url(#ar)" color="var(--line)"/>
+            <g>
+              <rect x="820" y="106" width="150" height="46" rx="7" fill="var(--surface-2)" stroke="var(--line)"/>
+              <text x="895" y="124" text-anchor="middle" fill="var(--ink)" font-size="11.5" font-weight="600">SARIF</text>
+              <text x="895" y="139" text-anchor="middle" fill="var(--ink-faint)">Security tab</text>
+            </g>
+            <g>
+              <rect x="820" y="158" width="150" height="46" rx="7" fill="var(--surface-2)" stroke="var(--line)"/>
+              <text x="895" y="176" text-anchor="middle" fill="var(--ink)" font-size="11.5" font-weight="600">JSON / JUnit</text>
+              <text x="895" y="191" text-anchor="middle" fill="var(--ink-faint)">PR comment</text>
+            </g>
+            <g>
+              <rect x="820" y="210" width="150" height="46" rx="7" fill="var(--surface-2)" stroke="var(--line)"/>
+              <text x="895" y="228" text-anchor="middle" fill="var(--crit)" font-size="11.5" font-weight="600">exit 1</text>
+              <text x="895" y="243" text-anchor="middle" fill="var(--ink-faint)">build refused</text>
+            </g>
+
+            <!-- entry points -->
+            <g>
+              <rect x="8" y="130" width="132" height="64" rx="7" fill="var(--surface)" stroke="var(--line)" stroke-dasharray="3 3"/>
+              <text x="74" y="151" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600">Entry points</text>
+              <text x="74" y="167" text-anchor="middle" fill="var(--ink-faint)">CLI / CI</text>
+              <text x="74" y="182" text-anchor="middle" fill="var(--ink-faint)">FastAPI / React</text>
+            </g>
+            <line x1="74" y1="126" x2="74" y2="86" stroke="var(--line)" stroke-width="1.5" marker-end="url(#ar)" color="var(--line)"/>
+
+            <!-- optional model layer -->
+            <g>
+              <rect x="186" y="222" width="382" height="56" rx="7" fill="var(--surface)" stroke="var(--line)" stroke-dasharray="4 4"/>
+              <text x="377" y="243" text-anchor="middle" fill="var(--ink-dim)" font-size="12" font-weight="600">Optional model layer (never gates)</text>
+              <text x="377" y="260" text-anchor="middle" fill="var(--ink-faint)">triage &#183; gap discovery &#183; engine-verified repair &#183; CLI only</text>
+            </g>
+            <line x1="475" y1="218" x2="475" y2="176" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#ar)" color="var(--line)"/>
+          </g>
+        </svg>
+      </div>
+      <div class="prose">
+        <p>If you only have one sheet, draw this. The dashed boxes are the two things reviewers ask
+          about: where the rules come in, and that the model layer sits <em>outside</em> the decision
+          path.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-arch"><label for="ck-m-arch">I can draw this diagram from memory and talk through it</label></div>
+    </section>
+
+    <!-- ============ 11 ============ -->
+    <section id="m-ci">
+      <h2><span class="num">11</span> The live demonstration</h2>
+      <div class="section-sub">Push to GitHub, watch it stop you</div>
+      <div class="prose">
+        <p>This is the practical application to show. It takes about three minutes and tells the whole
+          story without a slide.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="num">#</th><th>Do this</th><th>They see</th></tr></thead>
+            <tbody>
+              <tr><td class="num">1</td><td>Branch off <code>main</code>, add the report-export feature.</td><td>Ordinary-looking application code. Nothing obviously wrong.</td></tr>
+              <tr><td class="num">2</td><td>Push and open a pull request.</td><td>A check starts on its own. Nobody ran anything.</td></tr>
+              <tr><td class="num">3</td><td>Wait for the check.</td><td>A red cross, and a comment on the PR with the severity table and the traced flow.</td></tr>
+              <tr><td class="num">4</td><td>Open the Security tab.</td><td>The finding with its full source-to-sink path, from the SARIF upload.</td></tr>
+              <tr><td class="num">5</td><td>Commit the one-line fix, push again.</td><td>The same comment updates in place; the check turns green.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Commands, in order</div>
+          <pre>git checkout -b demo/add-report-export
+cp demo/scenario/report_export.vulnerable.py.txt src/api/report_export.py
+git add src/api/report_export.py
+git commit -m "Add CSV export for department reports"
+git push -u origin demo/add-report-export
+# open the pull request on GitHub, wait for the check
+
+# then, to fix it live:
+cp demo/scenario/report_export.fixed.py.txt src/api/report_export.py
+git commit -am "Bind department as a query parameter"
+git push</pre>
+        </div>
+
+        <div class="keypoint">
+          <div class="card-label">The line to say while the check is running</div>
+          "The only difference between the version that fails and the version that passes is which
+          argument the department name reaches. The call to <code>cursor.execute</code> is in both."
+        </div>
+
+        <h3>Run it locally first, every time</h3>
+        <pre>.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --no-whole-program
+echo $LASTEXITCODE    # 1
+
+.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_fixed.py --no-whole-program
+echo $LASTEXITCODE    # 0</pre>
+        <div class="warn">
+          <div class="card-label">If the network or GitHub is unavailable</div>
+          Fall back to the recorded evidence in <code>demo/evidence/</code> and say plainly that it is
+          recorded rehearsal output. Do not describe a live run that did not happen.
+        </div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-ci"><label for="ck-m-ci">I have rehearsed the GitHub demo start to finish</label></div>
+    </section>
+
+    <!-- ============ 12 ============ -->
+    <section id="m-model">
+      <h2><span class="num">12</span> The optional model layer</h2>
+      <div class="section-sub">What it does, and what you must not claim</div>
+      <div class="prose">
+        <p>There is an optional layer that can ask a language model to triage findings, look for gaps
+          and propose patches. Three design rules keep it from undermining the tool:</p>
+        <ol>
+          <li><strong>The engine owns the verdict.</strong> A model can never change the exit code.
+            Model-proposed findings are marked <code>provenance="model"</code> and
+            <code>unresolved_source=True</code> — two independent barriers to gating.</li>
+          <li><strong>A model's opinion does not silence static analysis</strong> unless you ask. A
+            triage verdict of "not exploitable" only drops a finding from the gate under an explicit
+            <code>--triage-suppress</code>, and the verdict still appears in the report.</li>
+          <li><strong>Repairs are verified by the engine</strong>, not trusted. A patch is reported
+            only if the file still parses, the finding is gone, no new finding appeared and nothing
+            unrelated changed. Nothing is written to your working tree.</li>
+        </ol>
+        <div class="warn">
+          <div class="card-label">Do not overstate this &mdash; it is the easiest place to get caught</div>
+          <p style="margin:0 0 .6em">The model layer <strong>has never run against a live model</strong>.
+            There are 31 tests, all with the HTTP transport replaced, so no network and no API key.
+            <strong>No measured numbers exist for it.</strong> If asked what it achieves, say: it is
+            built and tested, it has not been evaluated, and evaluating it is the next step.</p>
+          <p style="margin:0">Also: LLM triage and LLM patch generation are crowded published fields.
+            Presenting them as the novelty is exactly what got our paper rejected the first time.</p>
+        </div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-model"><label for="ck-m-model">I will describe the model layer as built-but-unevaluated</label></div>
+    </section>
+
+    <!-- ============ 13 ============ -->
+    <section id="m-study">
+      <h2><span class="num">13</span> The research half: fingerprint stability</h2>
+      <div class="section-sub">The measurement, and the one result that holds</div>
+      <div class="prose">
+        <p>A scanner that runs on every commit needs a stable <strong>identifier</strong> per finding,
+          so it can say "this is the same bug as yesterday" and not re-alert on it. Our system
+          generates one by hashing a description of the finding.</p>
+        <p>The research question: <em>does that identifier survive edits that do not fix anything?</em>
+          If adding a blank line changes the identifier, every downstream use of it breaks.</p>
+
+        <h3>How it was measured</h3>
+        <ul>
+          <li>A corpus of <strong>39 real repositories</strong>, each from an OSV advisory with a CVE
+            and exactly one referenced fix commit. Sampled uniformly from 963 eligible advisories,
+            <strong>seed 20261009</strong>.</li>
+          <li>Eight <strong>non-fixing transformations</strong> per finding: insert a blank line, add a
+            comment banner, run a formatter, rename an unrelated local, move the function, move it to
+            another file, rename the file, extract an adjacent block.</li>
+          <li>After every transformation the detector re-runs. If the finding is no longer reported,
+            that is recorded as <strong>LOST</strong> — our failure — and never counted as churn.</li>
+        </ul>
+
+        <div class="grid2">
+          <div class="tile"><div class="k">39</div><div class="t">repositories</div><div class="src">19,339 files scanned</div></div>
+          <div class="tile"><div class="k">109</div><div class="t">cases that qualified</div><div class="src">report this beside the repo count</div></div>
+          <div class="tile"><div class="k">19,265</div><div class="t">matrix cells</div><div class="src">results.csv, one row each</div></div>
+          <div class="tile"><div class="k" id="churn-headline">78.1%</div><div class="t">of non-fixing edits changed the shipped identifier</div><div class="src" id="churn-rev">engine revision 226114a</div></div>
+        </div>
+
+        <h3>The result that is actually ours</h3>
+        <p>We removed one field at a time from the hashed description to find which field caused the
+          instability. Every single-field removal left churn <em>unchanged</em>. Removing all four
+          location-bearing fields together dropped it to zero.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fields removed from the hash</th><th class="num">Churn</th></tr></thead>
+            <tbody>
+              <tr><td>none</td><td class="num">78.1%</td></tr>
+              <tr><td><code>sink_location</code></td><td class="num">78.1%</td></tr>
+              <tr><td>+ <code>source_location</code></td><td class="num">78.1%</td></tr>
+              <tr><td>+ <code>finding_id</code></td><td class="num">78.1%</td></tr>
+              <tr><td>+ <code>data_flow_path</code></td><td class="num" style="color:var(--safe);font-weight:600">0.0%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="keypoint">
+          <div class="card-label">Say it like this</div>
+          The sink's line number reaches the hash through <strong>four independent routes</strong>.
+          Remove any three and nothing changes. That is why no single-field patch could have worked,
+          and why this is a <em>structural</em> diagnosis rather than a tweak. It is also the one part
+          a bigger corpus cannot overturn, because it follows from the shape of the contract.
+        </div>
+
+        <h3>The honest negative result</h3>
+        <p>We expected to compare "how often the identifier changes on a real fix" against "how often
+          it changes on a cosmetic edit". We could not: <strong>a real fix removes the finding
+          entirely</strong>, so there is no second identifier to compare. The separation statistic is
+          undefined, not zero. That absence <em>is</em> the result — the identifier carries no
+          information about whether a bug was closed, because at closure it stops existing.</p>
+
+        <div class="warn">
+          <div class="card-label">Novelty &mdash; know this before someone else does</div>
+          The repair we proposed (anchor the identifier to a normalised scope and an offset inside it)
+          <strong>was published by GitLab before us</strong>: ASE 2026 Industry Showcase, issued
+          2026-10-07, plus a PCT application with priority 2024-07-16. We are not claiming to have
+          invented it. What is ours is <em>evaluative</em>: the measurement of our own shipped
+          contract, the four-field structural diagnosis, and a counter-example to GitLab's published
+          claim that reformatting no longer changes the fingerprint — under a production formatter,
+          which also rewraps lines, it still churns.
+        </div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-study"><label for="ck-m-study">I can explain the study, the four-field result, and the novelty position</label></div>
+    </section>
+
+    <!-- ============ 14 ============ -->
+    <section id="m-contrib">
+      <h2><span class="num">14</span> Contributions, with the evidence for each</h2>
+      <div class="section-sub">The answer to "what is new in your project?"</div>
+      <div class="prose">
+        <p>Three claims. Each is a measurement, none is a claim to have invented a mechanism, and
+          every one traces to rows in <code>fpstudy/out/results.csv</code> at engine revision
+          <code>226114a</code>. That is the right kind of claim to make here: an examiner can check
+          it, and nothing published before us takes it away.</p>
+
+        <div class="card">
+          <div class="card-label">Contribution 1 &mdash; a counter-example to a published industrial claim</div>
+          <p>GitLab's engineering blog (12 August 2026) states that with their improved fingerprint,
+            <em>"adding a comment or reformatting a file no longer changes the fingerprint."</em>
+            We measured a faithful reimplementation of that scheme over 109 real cases:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Edit applied</th><th class="num">Identifier changed</th><th class="num">Cells</th></tr></thead>
+              <tbody>
+                <tr><td>T2 &mdash; add a comment banner above the function</td><td class="num">41.8%</td><td class="num">79</td></tr>
+                <tr><td>T3 &mdash; run a production formatter (black / prettier)</td><td class="num">58.1%</td><td class="num">62</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin-bottom:0"><strong>Both halves of that sentence are contradicted.</strong>
+            The likely reason the published claim is stronger than it should be: their normalisation
+            removes comments and blank lines, but a real formatter also rewraps long lines and moves
+            delimiters, which changes the code the offset is counted over.</p>
+        </div>
+        <div class="warn">
+          <div class="card-label">State this limitation in the same breath</div>
+          We ran <strong>our reimplementation</strong> of the published scheme, not GitLab's code.
+          The honest claim is "a faithful reimplementation churns under these edits", not "GitLab's
+          product churns". Saying so first is what makes the rest of the claim credible.
+        </div>
+
+        <div class="card">
+          <div class="card-label">Contribution 2 &mdash; the instability is over-determined, so no small fix works</div>
+          <p style="margin-bottom:0">Removing any single field from our own identifier leaves churn at
+            <strong>78.05%</strong>. Removing all four location-bearing fields together drops it to
+            <strong>0.0%</strong>. The sink's line number reaches the hash by four independent routes,
+            which is a structural diagnosis rather than a tuning result, and it is why the contract
+            needs redesigning rather than patching.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Contribution 3 &mdash; the identifier cannot signal that a bug was closed</div>
+          <p style="margin-bottom:0">We set out to compare how often the identifier changes on a real
+            fix against how often it changes on a cosmetic edit. The comparison is <strong>undefined</strong>:
+            a real fix removes the finding, so there is no second identifier to compare. The
+            identifier therefore carries no information about closure, which is exactly what it was
+            introduced to provide.</p>
+        </div>
+
+        <h3>The honest fourth result &mdash; say it, it buys you credibility</h3>
+        <p>Our own proposed repair <strong>did not beat</strong> the reimplemented industrial scheme
+          on our corpus: 40.5% churn against 35.1%. It is better on some edits and worse on others.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Edit</th><th class="num">Shipped</th><th class="num">Industrial (reimpl.)</th><th class="num">Ours</th></tr></thead>
+            <tbody>
+              <tr><td>T1 blank line above the sink</td><td class="num">100%</td><td class="num">100%</td><td class="num" style="color:var(--safe)">3.7%</td></tr>
+              <tr><td>T4 rename an unrelated local</td><td class="num">1.5%</td><td class="num" style="color:var(--safe)">0%</td><td class="num" style="color:var(--crit)">100%</td></tr>
+              <tr><td>T5 move the function in the file</td><td class="num">100%</td><td class="num" style="color:var(--safe)">0%</td><td class="num" style="color:var(--safe)">0%</td></tr>
+              <tr><td>T7 rename the file</td><td class="num">100%</td><td class="num" style="color:var(--safe)">0%</td><td class="num" style="color:var(--safe)">0%</td></tr>
+              <tr><td>T8 extract an adjacent block</td><td class="num" style="color:var(--safe)">0%</td><td class="num" style="color:var(--safe)">0%</td><td class="num" style="color:var(--crit)">100%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Ours wins decisively on a blank line (3.7% against 100%) and loses badly on a rename and on
+          block extraction, because it hashes the function body and a rename changes the token stream.
+          Reporting a negative result about your own proposal is the single clearest signal that the
+          measurement was not arranged to flatter it.</p>
+
+        <div class="keypoint">
+          <div class="card-label">Thirty-second version, for the viva</div>
+          "We don't claim a new mechanism &mdash; taint analysis is from 2005 and GitLab published the
+          fingerprint repair before us. What's ours is the measurement. We tested a published
+          industrial claim and found it doesn't hold under a real formatter. We showed our own
+          identifier's instability comes from four independent fields, so no small fix works. And we
+          found the identifier can't signal closure at all, because a fix deletes the finding. We also
+          report that our own proposed repair lost to the baseline overall."
+        </div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-contrib"><label for="ck-m-contrib">I can state all three contributions and the honest fourth result</label></div>
+    </section>
+
+    <!-- ============ 14 ============ -->
+    <section id="m-limits">
+      <h2><span class="num">15</span> What it cannot do</h2>
+      <div class="section-sub">Volunteer these; they read as competence, not weakness</div>
+      <div class="prose">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Limit</th><th>Say this</th></tr></thead>
+            <tbody>
+              <tr><td>Coverage is bounded by 29 hand-written sink rules</td><td>Measured: 0.8% of analysed summaries on one real app reach a known sink. Framework and ORM calls are not in the catalogue.</td></tr>
+              <tr><td>Two languages only</td><td>Python and JavaScript/TypeScript. No Java, Go, C#, or Solidity.</td></tr>
+              <tr><td>Validation guards are not interpreted</td><td>A finding protected only by <code>if x not in ALLOWED: return</code> is still reported. We over-report rather than miss.</td></tr>
+              <tr><td>Containers are field-insensitive</td><td>Tainting <code>d["a"]</code> taints <code>d</code>.</td></tr>
+              <tr><td>Loops are approximated</td><td>Two passes, not a fixpoint.</td></tr>
+              <tr><td>Fix suggestions are not applied</td><td>The API's apply endpoint returns 501 on purpose. A suggestion is for a human to accept.</td></tr>
+              <tr><td>Model layer unevaluated</td><td>Built and tested, never run live, no numbers.</td></tr>
+              <tr><td>A passing scan is not a safety proof</td><td>It is bounded analyser evidence over the rules we have, nothing more.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="keypoint">
+          <div class="card-label">How to handle "so it does not find everything?"</div>
+          "Correct, and no static analyser does. What it gives you is a traced, reviewable flow for
+          the classes it covers, automatically, on every push, with a decision a pipeline can act on.
+          We measured where the ceiling is rather than guessing, and the ceiling is the rule
+          catalogue, which is the next thing to extend."
+        </div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-limits"><label for="ck-m-limits">I can list the limits without getting defensive</label></div>
+    </section>
+
+    <!-- ============ 15 ============ -->
+    <section id="m-numbers">
+      <h2><span class="num">16</span> Numbers to have ready</h2>
+      <div class="section-sub">Every figure with where it came from</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Figure</th><th class="num">Value</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>Sink rules</td><td class="num">29</td><td><code>src.cli.main rules</code></td></tr>
+            <tr><td>&mdash; Python / JavaScript</td><td class="num">15 / 14</td><td>rule catalogue</td></tr>
+            <tr><td>CWE classes</td><td class="num">11</td><td>rule catalogue</td></tr>
+            <tr><td>Source rules</td><td class="num">11</td><td>6 Python, 5 JavaScript</td></tr>
+            <tr><td>Sanitiser rules</td><td class="num">12</td><td>6 Python, 6 JavaScript</td></tr>
+            <tr><td>Tests passing</td><td class="num">436</td><td><code>pytest tests/ -q</code></td></tr>
+            <tr><td>&mdash; of which cover the model layer</td><td class="num">31</td><td>transport replaced, no network</td></tr>
+            <tr><td>Repo self-scan</td><td class="num">2.5s</td><td>75 files, 17,824 lines, gate passes</td></tr>
+            <tr><td>Study corpus</td><td class="num">39</td><td>21 PyPI, 18 npm</td></tr>
+            <tr><td>Files scanned in the study</td><td class="num">19,339</td><td>389 with parse errors, recorded</td></tr>
+            <tr><td>Qualifying cases</td><td class="num">109</td><td>from 1,968 findings; 1,859 unconfirmed excluded</td></tr>
+            <tr><td>Matrix cells</td><td class="num">19,265</td><td><code>fpstudy/out/results.csv</code></td></tr>
+            <tr><td>Shipped identifier churn</td><td class="num">78.1%</td><td>451 evaluable, 352 churned, 8 lost</td></tr>
+            <tr><td>Churn with all four location fields removed</td><td class="num">0.0%</td><td>cumulative ablation</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="prose">
+        <div class="warn">
+          <div class="card-label">The strongest thing you can say about these numbers</div>
+          The matrix was first run at engine revision <code>ac5e93d</code>, then re-run at the current
+          <code>226114a</code> after the method-call fix in module 07 moved <strong>46 further flows</strong>
+          into the study population: 63 cases became 109, and 11,118 cells became 19,265. The headline
+          churn moved from 78.03% to <strong>78.05%</strong>, and the four-field ablation reproduced
+          exactly. A result that barely moves under a 73% larger population and a changed detector is
+          one you can stand behind. Always quote the figures with the revision beside them.
+        </div>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-numbers"><label for="ck-m-numbers">I can quote these numbers and say where each came from</label></div>
+    </section>
+
+    <!-- ============ 16 ============ -->
+    <section id="m-drills">
+      <h2><span class="num">17</span> Cross-question drills</h2>
+      <div class="section-sub">Answer out loud before opening each one</div>
+      <div class="prose" style="margin-bottom:16px">
+        <p>Marked <strong>!</strong> are the ones designed to catch you out. Rehearse those twice.</p>
+      </div>
+      <div id="drill-list"></div>
+      <div class="checkline"><input type="checkbox" id="ck-m-drills"><label for="ck-m-drills">I have answered every drill out loud without reading the answer</label></div>
+    </section>
+
+    <!-- ============ 17 ============ -->
+    <section id="m-writeup">
+      <h2><span class="num">18</span> The one-sheet write-up</h2>
+      <div class="section-sub">Title, abstract, introduction, methodology, conclusion</div>
+      <div class="prose">
+        <div class="card">
+          <div class="card-label">Title</div>
+          <p style="margin:0"><strong>SecureCode: Taint-Analysis Security Gating in CI/CD, with an
+            Empirical Study of Finding-Identifier Stability</strong></p>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Abstract (about 180 words)</div>
+          <p>Injection vulnerabilities share one shape: untrusted input reaches a context where it is
+            interpreted as code. Pattern-matching scanners cannot distinguish a dangerous call from a
+            mention of one, and cannot tell a repaired call from an unrepaired one, so their output is
+            either noisy or wrong. We present SecureCode, a static analyser that parses Python with
+            the standard-library AST and JavaScript, TypeScript and TSX with tree-sitter, then
+            propagates taint from 11 source rules to 29 sink rules across 11 CWE classes, tracking
+            which <em>argument</em> of a call the untrusted value reaches. That distinction lets the
+            analyser report a parameterised query as safe while the dangerous call remains present.
+            Findings carry the full source-to-sink path and are emitted as SARIF, JUnit and JSON, so a
+            pipeline can refuse a merge. We additionally measure the stability of the system's own
+            finding identifier over 39 vulnerable open-source repositories under eight behaviour-preserving
+            edits, and show by cumulative field ablation that its instability is over-determined by
+            four independently location-bearing contract fields.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Introduction &mdash; four beats</div>
+          <ol style="margin:0">
+            <li>Injection classes persist despite decades of guidance; the defect is a data-flow
+              property, not a syntax property.</li>
+            <li>Review does not catch them reliably: the dangerous line looks ordinary and the origin
+              of the value is elsewhere.</li>
+            <li>Therefore the check must be automated, in the pipeline, and must produce evidence a
+              reviewer can argue with — not a score.</li>
+            <li>Contributions: an argument-position-sensitive taint analyser for two language
+              families; a CI gate with baseline and diff scoping; and an empirical study of identifier
+              stability with a structural diagnosis of its failure.</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Methodology &mdash; five steps</div>
+          <ol style="margin:0">
+            <li><strong>Parse.</strong> AST for Python; tree-sitter for JS/TS/TSX, chosen for error
+              tolerance and JSX.</li>
+            <li><strong>Resolve.</strong> Imports and aliases become access paths, so rules match what
+              a call targets rather than how it is spelled.</li>
+            <li><strong>Propagate.</strong> Flow-sensitive taint within a function; summaries across
+              functions and modules; sanitisers scoped per CWE; sink rules keyed on argument index and
+              on required or safe keywords.</li>
+            <li><strong>Decide.</strong> Severity threshold, baseline matching on a line-independent
+              stable key, diff scoping; unconfirmed-source findings reported but not gating.</li>
+            <li><strong>Evaluate.</strong> 39-repository corpus from OSV advisories (one fix commit
+              each, uniform sample, seed 20261009); eight non-fixing transformations; mechanical
+              re-detection after each, with lost findings recorded separately from churn.</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Conclusion</div>
+          <p style="margin:0">SecureCode detects injection-class flows in Python and JavaScript with a
+            traced, reviewable path and gates a pipeline on them, distinguishing repaired from
+            unrepaired calls by argument position rather than by call presence. Its own finding
+            identifier, measured over 39 vulnerable repositories, changes under the majority of
+            behaviour-preserving edits; cumulative ablation shows the cause is four independently
+            location-bearing fields, so no single-field correction suffices. Coverage is bounded by
+            the sink catalogue rather than by analysis depth, which identifies dependency-derived sink
+            inference as the next work.</p>
+        </div>
+
+        <p style="font-size:13.5px;color:var(--ink-faint)">For the single sheet: title and abstract at
+          the top, the module 10 diagram in the middle at roughly half width, methodology as the five
+          numbered steps beside it, conclusion at the foot. Do not reproduce the submitted paper's
+          reference list.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-writeup"><label for="ck-m-writeup">The write-up sheet is drafted and checked</label></div>
+    </section>
+
+    <!-- ============ 18 ============ -->
+    <section id="m-team">
+      <h2><span class="num">19</span> Splitting it across the team</h2>
+      <div class="section-sub">Everyone owns a part, and the seams</div>
+      <div class="prose">
+        <p>The brief says divide equally and leave nobody out. Four parts, each about three minutes,
+          each with a clear handover line.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Part</th><th>Covers</th><th>Modules</th></tr></thead>
+            <tbody>
+              <tr><td><strong>1. Problem and approach</strong></td><td>What the bug class is, why review misses it, why text search fails, what a parse tree buys.</td><td>01&ndash;03</td></tr>
+              <tr><td><strong>2. How the analysis works</strong></td><td>Source/propagation/sink, the argument-position insight, the catalogue, cross-function flow.</td><td>04&ndash;07</td></tr>
+              <tr><td><strong>3. From finding to decision</strong></td><td>Confidence, the gate, reports, and the live GitHub demonstration.</td><td>08&ndash;11</td></tr>
+              <tr><td><strong>4. Evaluation and limits</strong></td><td>The stability study, the four-field result, what the tool cannot do, what is next.</td><td>13&ndash;15</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="keypoint">
+          <div class="card-label">Rule for cross-questions</div>
+          Whoever owns the module answers first. If the question crosses a seam, the owner of the
+          <em>earlier</em> module answers and then hands over by name. Never two people answering at
+          once, and never silence.
+        </div>
+        <p>Everybody, regardless of part, must be able to: name the three words (source, propagation,
+          sink), explain argument position, state the exit codes, and say what the tool cannot do.
+          Those four come up no matter who is asked.</p>
+      </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-team"><label for="ck-m-team">Parts are assigned and handovers rehearsed</label></div>
+    </section>
+
+    <footer style="border-top:1px solid var(--line);padding-top:20px;color:var(--ink-faint);font-size:13px">
+      <p>Figures in this guide are drawn from the repository as it stands: <code>pytest tests/ -q</code>
+        for the test count, <code>src.cli.main rules</code> for the catalogue, and
+        <code>fpstudy/out/summary.json</code> for the study. Study figures are pinned to engine
+        revision <code>226114a</code>, re-run on 18 December 2026.</p>
+    </footer>
+  </main>
+</div>
+
+<script>
+/* ---------- contents rail ---------- */
+const SECTIONS = [
+  ["m-problem", "The problem"],
+  ["m-regex", "Why not pattern matching"],
+  ["m-parse", "Parse trees"],
+  ["m-taint", "Taint analysis"],
+  ["m-argument", "Which argument"],
+  ["m-rules", "Rule catalogue"],
+  ["m-interproc", "Across functions"],
+  ["m-confidence", "Confidence"],
+  ["m-gate", "The gate"],
+  ["m-arch", "Architecture"],
+  ["m-ci", "Live demonstration"],
+  ["m-model", "Model layer"],
+  ["m-study", "Stability study"],
+  ["m-contrib", "Contributions"],
+  ["m-limits", "Limits"],
+  ["m-numbers", "Numbers"],
+  ["m-drills", "Drills"],
+  ["m-writeup", "Write-up"],
+  ["m-team", "Team split"],
+];
+
+const railList = document.getElementById("rail-list");
+railList.innerHTML = SECTIONS.map(([id, label]) =>
+  `<li><a href="#${id}" data-target="${id}">${label}</a></li>`
+).join("");
+
+const railLinks = [...railList.querySelectorAll("a")];
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    railLinks.forEach((a) => a.classList.toggle("on", a.dataset.target === entry.target.id));
+  });
+}, { rootMargin: "-10% 0px -75% 0px" });
+SECTIONS.forEach(([id]) => {
+  const el = document.getElementById(id);
+  if (el) observer.observe(el);
+});
+
+/* ---------- theme ---------- */
+const themeBtn = document.getElementById("theme-btn");
+themeBtn.addEventListener("click", () => {
+  const root = document.documentElement;
+  const dark = root.getAttribute("data-theme") === "dark"
+    || (!root.hasAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+  root.setAttribute("data-theme", dark ? "light" : "dark");
+  save();
+});
+
+/* ---------- module 02: text search versus parse tree ---------- */
+const REGEX_FILE = [
+  { t: 'import sqlite3', hit: false, real: false },
+  { t: '', hit: false, real: false },
+  { t: '# Never do: cursor.execute("SELECT " + name)', hit: true, real: false, why: "a comment" },
+  { t: 'HELP = "call cursor.execute(sql, params) instead"', hit: true, real: false, why: "a string literal" },
+  { t: '', hit: false, real: false },
+  { t: 'def fetch(conn, name):', hit: false, real: false },
+  { t: '    log.info("about to cursor.execute")', hit: true, real: false, why: "a log message" },
+  { t: '    sql = "SELECT * FROM users WHERE n = \'" + name + "\'"', hit: false, real: false },
+  { t: '    return conn.cursor().execute(sql)', hit: true, real: true, why: "the actual call" },
+];
+
+function renderRegex(mode) {
+  const box = document.getElementById("regex-code");
+  box.innerHTML = REGEX_FILE.map((row, i) => {
+    const show = mode === "regex" ? row.hit : row.real;
+    const cls = show ? (row.real ? "sinkline" : "falsehit") : "dim";
+    return `<div class="cl ${cls}"><span class="ln">${i + 1}</span>${
+      row.t.replace(/&/g, "&amp;").replace(/</g, "&lt;") || " "
+    }</div>`;
+  }).join("");
+
+  const flagged = REGEX_FILE.filter((r) => (mode === "regex" ? r.hit : r.real)).length;
+  const wrong = REGEX_FILE.filter((r) => mode === "regex" && r.hit && !r.real).length;
+  document.getElementById("regex-count").textContent =
+    `${flagged} line${flagged === 1 ? "" : "s"} flagged`;
+  document.getElementById("btn-regex").setAttribute("aria-pressed", String(mode === "regex"));
+  document.getElementById("btn-ast").setAttribute("aria-pressed", String(mode === "ast"));
+
+  if (mode === "regex") {
+    document.getElementById("regex-verdict").textContent = `${wrong} of ${flagged} are false alarms`;
+    document.getElementById("regex-explain").innerHTML =
+      "Searching for <code>cursor.execute</code> flags four lines. Three of them are not calls at " +
+      "all: " + REGEX_FILE.filter((r) => r.hit && !r.real).map((r) => r.why).join(", ") +
+      ". A reviewer who sees this three times stops opening the report.";
+  } else {
+    document.getElementById("regex-verdict").textContent = "1 call, 1 tainted argument";
+    document.getElementById("regex-explain").innerHTML =
+      "The parse tree knows lines 3, 4 and 7 are a comment, a string and an argument to " +
+      "<code>log.info</code> &mdash; none is a call to <code>execute</code>. Line 9 is, and the value " +
+      "reaching argument 0 was built by concatenating the parameter <code>name</code> on line 8. " +
+      "One finding, with its route.";
+  }
+}
+document.getElementById("btn-regex").addEventListener("click", () => { state.regexMode = "regex"; renderRegex("regex"); save(); });
+document.getElementById("btn-ast").addEventListener("click", () => { state.regexMode = "ast"; renderRegex("ast"); save(); });
+
+/* ---------- module 04: the tracer ---------- */
+const TRACE_CODE = [
+  "import sqlite3",
+  "",
+  "",
+  "def lookup_user(connection):",
+  '    """Look a user up by the id typed on the console."""',
+  '    user_id = input("user id: ")',
+  "    cursor = connection.cursor()",
+  '    cursor.execute("SELECT * FROM users WHERE id = " + user_id)',
+  "    return cursor.fetchone()",
+];
+
+const TRACE_STEPS = [
+  { line: 6, kind: "source", desc: "input() returns whatever was typed. Untrusted from here on.", cls: "hot" },
+  { line: 6, kind: "assign", desc: "The tainted value is bound to user_id. The mark travels with it.", cls: "hot" },
+  { line: 8, kind: "concat", desc: "Joined into the SQL string with +. The result is tainted too.", cls: "hot" },
+  { line: 8, kind: "sink", desc: "Reaches argument 0 of cursor.execute, where it is parsed as SQL. Finding.", cls: "sinkline" },
+];
+
+function renderTrace() {
+  const n = state.traceStep;
+  const active = TRACE_STEPS.slice(0, n);
+  const lines = new Map();
+  active.forEach((s) => lines.set(s.line, s.cls));
+
+  document.getElementById("trace-code").innerHTML = TRACE_CODE.map((t, i) => {
+    const ln = i + 1;
+    const cls = lines.has(ln) ? lines.get(ln) : (n > 0 ? "dim" : "");
+    return `<div class="cl ${cls}"><span class="ln">${ln}</span>${
+      t.replace(/&/g, "&amp;").replace(/</g, "&lt;") || " "
+    }</div>`;
+  }).join("");
+
+  document.getElementById("trace-steps").innerHTML = TRACE_STEPS.map((s, i) => {
+    const cls = i < n - 1 ? "done" : i === n - 1 ? "active" : "";
+    const colour = s.kind === "sink" ? "var(--crit)" : s.kind === "source" ? "var(--taint)" : "var(--accent)";
+    return `<div class="step ${cls}" ${i >= n ? 'style="opacity:.3"' : ""}>
+      <span class="sline">line ${s.line}</span>
+      <span class="skind" style="color:${colour}">${s.kind}</span>
+      <span class="sdesc">${s.desc}</span>
+    </div>`;
+  }).join("");
+
+  document.getElementById("trace-pos").textContent =
+    n === 0 ? "not started" : `step ${n} of ${TRACE_STEPS.length}`;
+  document.getElementById("trace-step").textContent =
+    n >= TRACE_STEPS.length ? "Flow complete" : "Step forward";
+  document.getElementById("trace-step").disabled = n >= TRACE_STEPS.length;
+}
+document.getElementById("trace-step").addEventListener("click", () => {
+  state.traceStep = Math.min(state.traceStep + 1, TRACE_STEPS.length); renderTrace(); save();
+});
+document.getElementById("trace-all").addEventListener("click", () => {
+  state.traceStep = TRACE_STEPS.length; renderTrace(); save();
+});
+document.getElementById("trace-reset").addEventListener("click", () => {
+  state.traceStep = 0; renderTrace(); save();
+});
+
+/* ---------- module 16: drills ---------- */
+const DRILLS = [
+  ["Why not just use a regular expression?", "A regex cannot tell a call from a mention. In module 02 the same pattern flags a comment, a string literal and a log message. It also cannot tell <code>execute(concat)</code> from <code>execute(sql, params)</code>, so it either misses every fix or flags fixed code forever. We parse instead, so the grammar decides what is a call.", "core"],
+  ["What exactly is taint analysis?", "Mark data as untrusted at its <strong>source</strong>, carry the mark through <strong>propagation</strong> (assignment, concatenation, interpolation, argument passing), and report when it arrives at a <strong>sink</strong> without passing a sanitiser. The output is the whole route, not a score.", "core"],
+  ["How do you know a fix is a real fix?", "Sink rules name the dangerous <strong>argument position</strong>. <code>cursor.execute</code> is present in both the vulnerable and the fixed version; what changes is that the untrusted value moves from argument 0 to argument 1, where the driver sends it as data. That is why the fixed file reports zero.", "core"],
+  ["What happens on a push, step by step?", "GitHub Actions checks out with full history, installs the package, runs the scanner three times &mdash; SARIF for the Security tab, JSON for the comment, then the gate &mdash; uploads the SARIF, posts or updates one PR comment, stores the evidence as an artifact, and exits non-zero if anything gates. On a pull request the scan is scoped to changed files with <code>--diff-base</code>.", "core"],
+  ["Why three scans instead of one?", "So the evidence always gets published. The reporting runs use <code>--exit-zero</code>; only the last run carries the real exit code. If the gate ran first and failed, the workflow would stop and the comment and the Security tab would never be written.", "detail"],
+  ["What are the exit codes?", "0 = nothing at or above the threshold. 1 = findings at or above it, build fails. 2 = the scan could not be performed, which is deliberately distinct from clean.", "core"],
+  ["Why does a finding at confidence 0.60 not fail the build?", "Its source is a function parameter with no visible caller, so whether an attacker can reach it is unknown. It is reported either way. A gate that fires on unconfirmed findings gets disabled; one that fires on traced flows stays on. <code>--include-unresolved</code> opts in.", "core"],
+  ["Is this better than Bandit or Semgrep?", "No, and we do not claim it. Those have far larger rule sets and more languages. Ours traces a flow and tells a repaired call from an unrepaired one by argument position, and it measured its own identifier stability, which is the part nobody else can do for our tool. Scope is two languages and 29 sinks and we say so.", "hard"],
+  ["What is novel here?", "Not the analysis technique &mdash; taint analysis is decades old. Not the model layer &mdash; LLM triage and repair are crowded fields. What is ours is the <strong>evaluation</strong>: measuring our own shipped identifier over 39 real repositories and showing by cumulative ablation that its instability is over-determined by four location-bearing fields. We also found our proposed repair was published by GitLab before us, and we say so.", "hard"],
+  ["Did you not propose a new fingerprint scheme? Is that not novel?", "We proposed it and then found GitLab had published the same idea first &mdash; ASE 2026, issued 2026-10-07, plus a PCT application with 2024-07-16 priority. We do not claim invention. We do have a counter-example to their published claim that reformatting no longer changes the fingerprint: under a production formatter, which rewraps lines as well as stripping comments, it still churns.", "hard"],
+  ["Your paper was rejected. What happened?", "It was rejected for lack of novelty and missing prior art, and both were fair. We replaced the invention claim with a measurement, added the prior art we had missed, and audited the bibliography. That audit found serious citation problems, which is why the submitted version is not what we are presenting.", "hard"],
+  ["What does the model layer achieve?", "Unknown &mdash; it has never run against a live model. It is built and covered by 31 tests with the HTTP transport replaced, so no network and no key. The design constraint is that the engine owns the verdict and a model can never change the exit code. Evaluating it is the next step, not a result we have.", "hard"],
+  ["If the model proposes a patch, do you apply it?", "No. The engine verifies it: the file must still parse, the finding must be gone, no new finding may appear, and nothing unrelated may change. Even then nothing is written to the working tree, and the API's apply endpoint returns 501 by design.", "detail"],
+  ["How many vulnerabilities can it find?", "Eleven CWE classes through 29 sink rules. We also measured the ceiling: on one real application only 43 of 5,568 function summaries (0.8%) carried a parameter to a sink we know about, because real code calls framework and ORM methods that are not in the catalogue.", "core"],
+  ["Does deeper analysis find more?", "We tried. Whole-program cross-module analysis found <strong>zero extra findings</strong> on three real applications at about 1.9&times; the runtime, though it did resolve 2,880 calls on one. The limit is which functions we know are dangerous, not how far we can follow data. That is a measured answer, not an opinion.", "hard"],
+  ["Where does the corpus come from and how do you know it is fair?", "39 repositories, each from an OSV advisory with a CVE alias, GitHub-reviewed status, a CWE our engine has rules for, and <strong>exactly one</strong> referenced fix commit &mdash; ambiguous multi-commit advisories were dropped rather than guessed. Uniform sample of 963 eligible advisories, seed 20261009, quoted so it can be reproduced.", "detail"],
+  ["Why only 63 cases from 39 repositories?", "Most findings in those repositories start at a function parameter with no visible caller, so they are unconfirmed and excluded from the study population: 1,195 of 1,258. Case yield varies enormously &mdash; one 162-file repository produced none, a 2,498-file one produced two. We report the case count beside the repository count for exactly this reason.", "hard"],
+  ["Your churn figures &mdash; are they current, and are they stable?", "Yes to both. We first ran the matrix at revision <code>ac5e93d</code>, then fixed a method-call bug that moved 46 more flows into the population and re-ran at <code>226114a</code>: 63 cases became 109, 11,118 cells became 19,265, and the headline moved from 78.03% to 78.05%. The four-field ablation reproduced exactly. We pin every figure to an engine revision deliberately.", "hard"],
+  ["Why does removing one field not reduce churn at all?", "Because the sink's line number reaches the hash through four independent routes: <code>sink_location</code>, <code>source_location</code>, <code>finding_id</code> (which is literally the rule name plus the line) and <code>data_flow_path</code> (whose strings embed file and line). Remove any three and the fourth still carries it. Only removing all four drops churn to zero.", "core"],
+  ["What is the separation statistic and what did it show?", "It was meant to compare how often the identifier changes on a real fix against how often it changes on a cosmetic edit. It is <strong>undefined</strong>, because a real fix removes the finding, so there is no second identifier to compare. That absence is the result: the identifier carries no information about closure.", "hard"],
+  ["Why is LOST kept separate from CHURNED?", "Because losing track of a finding after a non-fixing edit is our detector's defect, not the identifier scheme's failure, and folding them together would inflate the result in favour of our own thesis. It paid off: two of our own transformation bugs produced twelve spurious LOST cells that would otherwise have looked like churn.", "detail"],
+  ["Does a passing scan mean the application is secure?", "No. It means no flow matching our rules was found in the files scanned. It is bounded analyser evidence, not proof. Runtime behaviour, configuration, dependencies and logic flaws are all outside it.", "core"],
+  ["What would you do with another three months?", "Derive sinks from a project's installed dependencies, which the measurement says is where the gain is; re-run the matrix on the current engine; run and measure the model arm for the first time; and extend beyond two languages.", "detail"],
+  ["What is your individual contribution?", "Name your modules from the team split, the specific files you wrote, and one decision you argued for and why. Point at a test you added. Vague ownership is the fastest way to lose this question.", "core"],
+];
+
+document.getElementById("drill-list").innerHTML = DRILLS.map(([q, a, kind], i) => `
+  <details class="drill${kind === "hard" ? " hard" : ""}" id="drill-${i}">
+    <summary>${q}<span class="drill-tag">${kind}</span></summary>
+    <div class="ans">${a}</div>
+  </details>`).join("");
+
+/* ---------- progress ---------- */
+const checks = [...document.querySelectorAll('.checkline input[type="checkbox"]')];
+document.getElementById("prog-total").textContent = String(checks.length);
+
+function renderProgress() {
+  const done = checks.filter((c) => c.checked).length;
+  document.getElementById("prog-count").textContent = String(done);
+  document.getElementById("prog-bar").style.width = `${(done / checks.length) * 100}%`;
+}
+checks.forEach((c) => c.addEventListener("change", () => { renderProgress(); save(); }));
+
+/* ---------- state, kept across republishes ---------- */
+const state = { regexMode: "ast", traceStep: 0, checked: [], open: [], theme: null };
+
+function collect() {
+  state.checked = checks.filter((c) => c.checked).map((c) => c.id);
+  state.open = [...document.querySelectorAll("details.drill")].filter((d) => d.open).map((d) => d.id);
+  state.theme = document.documentElement.getAttribute("data-theme");
+  return state;
+}
+function save() {
+  try { localStorage.setItem("securecode-guide", JSON.stringify(collect())); } catch (e) { /* private mode */ }
+}
+function apply(data) {
+  if (!data) return;
+  if (data.theme) document.documentElement.setAttribute("data-theme", data.theme);
+  if (data.regexMode) state.regexMode = data.regexMode;
+  if (typeof data.traceStep === "number") state.traceStep = data.traceStep;
+  (data.checked || []).forEach((id) => { const el = document.getElementById(id); if (el) el.checked = true; });
+  (data.open || []).forEach((id) => { const el = document.getElementById(id); if (el) el.open = true; });
+}
+
+document.querySelectorAll("details.drill").forEach((d) => d.addEventListener("toggle", save));
+
+function start(data) {
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem("securecode-guide") || "null"); } catch (e) { stored = null; }
+  apply(stored);
+  apply(data && Object.keys(data).length ? data : null);
+  renderRegex(state.regexMode);
+  renderTrace();
+  renderProgress();
+}
+
+window.claude?.hot?.snapshot?.(() => collect());
+if (window.claude?.hot?.ready) {
+  window.claude.hot.ready(start);
+} else {
+  start({});
+}
+
+/* Markdown export carries every drill, not just the open ones. */
+addEventListener("claude:export", (e) => {
+  e.detail?.setRows?.("#drill-list", DRILLS.map(([q, a, kind]) => ({
+    Question: q,
+    Answer: a.replace(/<[^>]+>/g, ""),
+    Kind: kind,
+  })));
+});
+</script>
+</body>
+</html>

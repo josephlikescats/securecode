@@ -92,10 +92,16 @@ CONTRACT_GAPS = {
 }
 
 
+# Extension to language. A file whose extension is not here is skipped
+# entirely rather than guessed at, so an unknown file type can never be
+# reported as "scanned and clean".
 def language_for(path: str) -> Optional[str]:
     return EXTENSIONS.get(os.path.splitext(path)[1].lower())
 
 
+# The dispatch point for the whole analyser: one function, one decision.
+# Adding a language means adding a branch here plus a front end and a rule
+# set -- not touching the taint algorithm, which is language-neutral.
 def scan_source(source: str, path: str, language: Optional[str] = None) -> ScanOutcome:
     language = language or language_for(path)
     if language == "python":
@@ -108,6 +114,9 @@ def scan_source(source: str, path: str, language: Optional[str] = None) -> ScanO
     )
 
 
+# Reads a file from disk and hands it to scan_source. Every failure mode --
+# oversized, unreadable, undecodable -- returns a ScanOutcome carrying the
+# reason instead of raising, so one bad file cannot abort a repository scan.
 def scan_file(path: str, root: Optional[str] = None) -> ScanOutcome:
     relative = os.path.relpath(path, root).replace("\\", "/") if root else path
     language = language_for(path)
@@ -133,6 +142,8 @@ def scan_file(path: str, root: Optional[str] = None) -> ScanOutcome:
     return scan_source(source, relative, language)
 
 
+# Walks a tree, skipping vendored and generated directories. Scanning
+# node_modules would bury real findings under third-party noise.
 def iter_source_files(root: str) -> Iterable[str]:
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
@@ -206,6 +217,9 @@ _CATEGORY_MAP = {
 }
 
 
+# The bridge to the research subject. Converts an analysed TaintFinding into
+# the older dataclass that AttackFingerprintGenerator consumes, so the study
+# measures the SHIPPED identifier rather than a reimplementation of it.
 def to_legacy_finding(finding: TaintFinding, snippet: str):
     """Build the ``VulnerabilityFinding`` the shipped generator expects.
 

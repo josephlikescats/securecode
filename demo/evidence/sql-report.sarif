@@ -1,0 +1,885 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "SecureCode",
+          "version": "0.1.0",
+          "informationUri": "https://github.com/securecode-ai/securecode",
+          "rules": [
+            {
+              "id": "js-archive",
+              "name": "JsArchive",
+              "shortDescription": {
+                "text": "Archive extraction outside the target directory"
+              },
+              "fullDescription": {
+                "text": "Entry names in an archive must be confined to the extraction root."
+              },
+              "help": {
+                "text": "Entry names in an archive must be confined to the extraction root.\n\nReported when untrusted input reaches the receiver of a call matching *.extractAllTo, *.extractEntryTo, tar.x, tar.extract and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-22",
+                  "path_traversal"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "js-cmdi",
+              "name": "JsCmdi",
+              "shortDescription": {
+                "text": "OS command injection"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must not be interpreted as shell syntax or commands."
+              },
+              "help": {
+                "text": "Untrusted input must not be interpreted as shell syntax or commands.\n\nReported when untrusted input reaches argument 0 of a call matching child_process.exec, child_process.execSync, cp.exec, cp.execSync and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-78",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "js-code-exec",
+              "name": "JsCodeExec",
+              "shortDescription": {
+                "text": "Dynamic code evaluation"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must never be evaluated as program code."
+              },
+              "help": {
+                "text": "Untrusted input must never be evaluated as program code.\n\nReported when untrusted input reaches argument 0 of a call matching eval, Function, vm.runInNewContext, vm.runInThisContext. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-95",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "js-deserialize",
+              "name": "JsDeserialize",
+              "shortDescription": {
+                "text": "Unsafe deserialization"
+              },
+              "fullDescription": {
+                "text": "A serialised payload from an untrusted source must not be able to name code to run."
+              },
+              "help": {
+                "text": "A serialised payload from an untrusted source must not be able to name code to run.\n\nReported when untrusted input reaches argument 0 of a call matching *.unserialize, funcster.deepDeserialize. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-502",
+                  "deserialization"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "js-ldap",
+              "name": "JsLdap",
+              "shortDescription": {
+                "text": "LDAP injection"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must not alter the structure of an LDAP filter."
+              },
+              "help": {
+                "text": "Untrusted input must not alter the structure of an LDAP filter.\n\nReported when untrusted input reaches argument 1 of a call matching *.search. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-90",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "js-path",
+              "name": "JsPath",
+              "shortDescription": {
+                "text": "Path traversal"
+              },
+              "fullDescription": {
+                "text": "Resolved paths must stay inside the approved base directory."
+              },
+              "help": {
+                "text": "Resolved paths must stay inside the approved base directory.\n\nReported when untrusted input reaches argument 0 of a call matching *.readFile, *.readFileSync, *.createReadStream, *.sendFile and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-22",
+                  "path_traversal"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "js-path-write",
+              "name": "JsPathWrite",
+              "shortDescription": {
+                "text": "Path traversal"
+              },
+              "fullDescription": {
+                "text": "Resolved paths must stay inside the approved base directory."
+              },
+              "help": {
+                "text": "Resolved paths must stay inside the approved base directory.\n\nReported when untrusted input reaches argument 0 of a call matching *.writeFile, *.writeFileSync, *.appendFile, *.appendFileSync and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-22",
+                  "path_traversal"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "js-redirect",
+              "name": "JsRedirect",
+              "shortDescription": {
+                "text": "Open redirect"
+              },
+              "fullDescription": {
+                "text": "Redirect targets must be restricted to an approved destination set."
+              },
+              "help": {
+                "text": "Redirect targets must be restricted to an approved destination set.\n\nReported when untrusted input reaches argument 0 of a call matching *.redirect. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-601",
+                  "open_redirect"
+                ],
+                "precision": "high",
+                "security-severity": "5.0"
+              }
+            },
+            {
+              "id": "js-sqli",
+              "name": "JsSqli",
+              "shortDescription": {
+                "text": "SQL injection"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must remain query data and must not alter SQL structure."
+              },
+              "help": {
+                "text": "Untrusted input must remain query data and must not alter SQL structure.\n\nReported when untrusted input reaches argument 0 of a call matching *.query, *.execute, knex.raw, sequelize.query. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-89",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "js-ssrf",
+              "name": "JsSsrf",
+              "shortDescription": {
+                "text": "Server-side request forgery"
+              },
+              "fullDescription": {
+                "text": "Request targets must be restricted to an approved destination set."
+              },
+              "help": {
+                "text": "Request targets must be restricted to an approved destination set.\n\nReported when untrusted input reaches argument 0 of a call matching axios.get, axios.post, fetch, http.get and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-918",
+                  "ssrf"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "js-ssti",
+              "name": "JsSsti",
+              "shortDescription": {
+                "text": "Server-side template injection"
+              },
+              "fullDescription": {
+                "text": "A template body must be program text, never a value from a request."
+              },
+              "help": {
+                "text": "A template body must be program text, never a value from a request.\n\nReported when untrusted input reaches argument 0 of a call matching handlebars.compile, Handlebars.compile, hbs.compile, ejs.render and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-1336",
+                  "ssti"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "js-xss-dom",
+              "name": "JsXssDom",
+              "shortDescription": {
+                "text": "Cross-site scripting via DOM sink"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must be escaped before reaching an HTML sink."
+              },
+              "help": {
+                "text": "Untrusted input must be escaped before reaching an HTML sink.\n\nReported when untrusted input reaches argument 0 of a call matching *.innerHTML, *.outerHTML, document.write, document.writeln and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-79",
+                  "xss"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "js-xss-react",
+              "name": "JsXssReact",
+              "shortDescription": {
+                "text": "Cross-site scripting via React dangerouslySetInnerHTML"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must be sanitised to a safe subset before being injected as raw HTML."
+              },
+              "help": {
+                "text": "Untrusted input must be sanitised to a safe subset before being injected as raw HTML.\n\nReported when untrusted input reaches argument 0 of a call matching dangerouslySetInnerHTML. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-79",
+                  "xss"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "js-xxe",
+              "name": "JsXxe",
+              "shortDescription": {
+                "text": "XML external entity expansion"
+              },
+              "fullDescription": {
+                "text": "An XML parser must not resolve entities declared by untrusted input."
+              },
+              "help": {
+                "text": "An XML parser must not resolve entities declared by untrusted input.\n\nReported when untrusted input reaches argument 0 of a call matching libxmljs.parseXml, libxmljs.parseXmlString, libxmljs2.parseXml, libxmljs2.parseXmlString. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-611",
+                  "xxe"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-archive",
+              "name": "PyArchive",
+              "shortDescription": {
+                "text": "Archive extraction outside the target directory"
+              },
+              "fullDescription": {
+                "text": "Entry names in an archive must be confined to the extraction root."
+              },
+              "help": {
+                "text": "Entry names in an archive must be confined to the extraction root.\n\nReported when untrusted input reaches the receiver of a call matching *.extractall, *.extract. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-22",
+                  "path_traversal"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-cmdi-subprocess",
+              "name": "PyCmdiSubprocess",
+              "shortDescription": {
+                "text": "OS command injection via shell"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must not be interpreted as shell syntax or commands."
+              },
+              "help": {
+                "text": "Untrusted input must not be interpreted as shell syntax or commands.\n\nReported when untrusted input reaches argument 0 of a call matching subprocess.call, subprocess.run, subprocess.Popen, subprocess.check_output and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-78",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "py-cmdi-system",
+              "name": "PyCmdiSystem",
+              "shortDescription": {
+                "text": "OS command injection"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must not be interpreted as shell syntax or commands."
+              },
+              "help": {
+                "text": "Untrusted input must not be interpreted as shell syntax or commands.\n\nReported when untrusted input reaches argument 0 of a call matching os.system, os.popen, os.execv, os.execve. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-78",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "py-code-exec",
+              "name": "PyCodeExec",
+              "shortDescription": {
+                "text": "Dynamic code evaluation"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must never be evaluated as program code."
+              },
+              "help": {
+                "text": "Untrusted input must never be evaluated as program code.\n\nReported when untrusted input reaches argument 0 of a call matching eval, exec, compile. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-95",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "py-deserialize",
+              "name": "PyDeserialize",
+              "shortDescription": {
+                "text": "Unsafe deserialization"
+              },
+              "fullDescription": {
+                "text": "Serialized input must not be able to instantiate arbitrary objects."
+              },
+              "help": {
+                "text": "Serialized input must not be able to instantiate arbitrary objects.\n\nReported when untrusted input reaches argument 0 of a call matching pickle.load, pickle.loads, marshal.load, marshal.loads and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-502",
+                  "deserialization"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "py-ldap",
+              "name": "PyLdap",
+              "shortDescription": {
+                "text": "LDAP injection"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must not alter the structure of an LDAP filter."
+              },
+              "help": {
+                "text": "Untrusted input must not alter the structure of an LDAP filter.\n\nReported when untrusted input reaches argument 0 of a call matching *.search_s, *.search_st, *.search_ext_s, ldap.filter.filter_format. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-90",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-path",
+              "name": "PyPath",
+              "shortDescription": {
+                "text": "Path traversal"
+              },
+              "fullDescription": {
+                "text": "Resolved paths must stay inside the approved base directory."
+              },
+              "help": {
+                "text": "Resolved paths must stay inside the approved base directory.\n\nReported when untrusted input reaches argument 0 of a call matching open, io.open, os.remove, os.unlink and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-22",
+                  "path_traversal"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-path-write",
+              "name": "PyPathWrite",
+              "shortDescription": {
+                "text": "Path traversal"
+              },
+              "fullDescription": {
+                "text": "Resolved paths must stay inside the approved base directory."
+              },
+              "help": {
+                "text": "Resolved paths must stay inside the approved base directory.\n\nReported when untrusted input reaches argument 0 of a call matching shutil.move, shutil.copy, shutil.copyfile, shutil.copytree and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-22",
+                  "path_traversal"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-redirect",
+              "name": "PyRedirect",
+              "shortDescription": {
+                "text": "Open redirect"
+              },
+              "fullDescription": {
+                "text": "A redirect target must be restricted to an approved destination set."
+              },
+              "help": {
+                "text": "A redirect target must be restricted to an approved destination set.\n\nReported when untrusted input reaches argument 0 of a call matching flask.redirect, redirect, django.shortcuts.redirect, HttpResponseRedirect. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-601",
+                  "open_redirect"
+                ],
+                "precision": "high",
+                "security-severity": "5.0"
+              }
+            },
+            {
+              "id": "py-sqli",
+              "name": "PySqli",
+              "shortDescription": {
+                "text": "SQL injection"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must remain query data and must not alter SQL structure."
+              },
+              "help": {
+                "text": "Untrusted input must remain query data and must not alter SQL structure.\n\nReported when untrusted input reaches argument 0 of a call matching *.execute, *.executemany, *.executescript, *.raw and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-89",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "py-ssrf",
+              "name": "PySsrf",
+              "shortDescription": {
+                "text": "Server-side request forgery"
+              },
+              "fullDescription": {
+                "text": "Request targets must be restricted to an approved destination set."
+              },
+              "help": {
+                "text": "Request targets must be restricted to an approved destination set.\n\nReported when untrusted input reaches argument 0 of a call matching requests.get, requests.post, requests.put, requests.delete and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-918",
+                  "ssrf"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-ssti",
+              "name": "PySsti",
+              "shortDescription": {
+                "text": "Server-side template injection"
+              },
+              "fullDescription": {
+                "text": "A template body must be program text, never a value from a request."
+              },
+              "help": {
+                "text": "A template body must be program text, never a value from a request.\n\nReported when untrusted input reaches argument 0 of a call matching jinja2.Template, Template, jinja2.from_string, mako.template.Template and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-1336",
+                  "ssti"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "py-xss",
+              "name": "PyXss",
+              "shortDescription": {
+                "text": "Cross-site scripting"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must be escaped before reaching an HTML sink."
+              },
+              "help": {
+                "text": "Untrusted input must be escaped before reaching an HTML sink.\n\nReported when untrusted input reaches argument 0 of a call matching flask.Markup, markupsafe.Markup, Markup, render_template_string and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-79",
+                  "xss"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-xxe",
+              "name": "PyXxe",
+              "shortDescription": {
+                "text": "XML external entity expansion"
+              },
+              "fullDescription": {
+                "text": "An XML parser must not resolve entities declared by untrusted input."
+              },
+              "help": {
+                "text": "An XML parser must not resolve entities declared by untrusted input.\n\nReported when untrusted input reaches argument 0 of a call matching etree.fromstring, etree.parse, lxml.etree.fromstring, lxml.etree.parse and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-611",
+                  "xxe"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-yaml",
+              "name": "PyYaml",
+              "shortDescription": {
+                "text": "Unsafe YAML deserialization"
+              },
+              "fullDescription": {
+                "text": "Serialized input must not be able to instantiate arbitrary objects."
+              },
+              "help": {
+                "text": "Serialized input must not be able to instantiate arbitrary objects.\n\nReported when untrusted input reaches argument 0 of a call matching yaml.load. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-502",
+                  "deserialization"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            }
+          ]
+        }
+      },
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "uri": "file:///C:/Users/rachi/DevSecOps/demo/fixtures/python/"
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "commandLine": "securecode scan demo/fixtures/python/sql_vulnerable.py --format sarif -o demo/evidence/sql-report.sarif",
+          "startTimeUtc": "2026-10-16T02:49:56.541051+00:00",
+          "toolExecutionNotifications": []
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "py-sqli",
+          "level": "error",
+          "message": {
+            "text": "SQL injection: untrusted input from `input` (line 6) reaches argument 0 of `cursor.execute`. Untrusted input must remain query data and must not alter SQL structure."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sql_vulnerable.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 8,
+                  "startColumn": 4,
+                  "snippet": {
+                    "text": "    cursor.execute(\"SELECT name FROM users WHERE id = \" + user_id)"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "lookup_user",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "secureCodeStableKey/v1": "4b7d5be7ef138291"
+          },
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "sql_vulnerable.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 6
+                          }
+                        },
+                        "message": {
+                          "text": "source: input (Process stdin)"
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "sql_vulnerable.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 6
+                          }
+                        },
+                        "message": {
+                          "text": "assign: user_id (assignment)"
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "sql_vulnerable.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 8
+                          }
+                        },
+                        "message": {
+                          "text": "concat: add (binary operation)"
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "sql_vulnerable.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 8
+                          }
+                        },
+                        "message": {
+                          "text": "sink: cursor.execute (argument 0 of cursor.execute)"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "cwe": "CWE-89",
+            "category": "injection",
+            "confidence": 1.0,
+            "language": "python",
+            "sinkCallee": "cursor.execute",
+            "sinkArgument": 0,
+            "sourceSymbol": "input",
+            "unresolvedSource": false,
+            "sanitizersSeen": [],
+            "provenance": "engine"
+          },
+          "ruleIndex": 23
+        }
+      ],
+      "properties": {
+        "filesScanned": 1,
+        "linesScanned": 8,
+        "suppressedBySanitizer": 0,
+        "diffBase": null,
+        "includeUnresolved": false,
+        "llm": null
+      }
+    }
+  ]
+}

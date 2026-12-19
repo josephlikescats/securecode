@@ -1,0 +1,4 @@
+# Build outputs. Regenerate with: python demo/codelearner/build.py
+build_tmp/
+build_out/
+dist/

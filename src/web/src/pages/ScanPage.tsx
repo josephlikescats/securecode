@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   Alert,
   AlertTitle,
@@ -23,6 +23,7 @@ import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded'
 import { AnimatePresence, motion } from 'framer-motion'
 
 import axios from '../api/client'
+import BatchScan from '../components/scan/BatchScan'
 import FindingCard from '../components/findings/FindingCard'
 import type { FindingLike, FixLike } from '../components/findings/FindingCard'
 import { itemVariants, listVariants, pageVariants } from '../design/motion'
@@ -64,7 +65,7 @@ def get_user():
 
 const MODES: { id: Mode; icon: typeof CodeRoundedIcon; label: string; hint: string }[] = [
   { id: 'paste', icon: CodeRoundedIcon, label: 'Paste code', hint: 'A snippet or a whole file' },
-  { id: 'upload', icon: UploadFileRoundedIcon, label: 'Upload a file', hint: 'Read locally, sent once' },
+  { id: 'upload', icon: UploadFileRoundedIcon, label: 'Files or a folder', hint: 'Whole project, file by file' },
   { id: 'github', icon: GitHubIcon, label: 'GitHub repository', hint: 'Public repo, analysis only' },
 ]
 
@@ -94,7 +95,6 @@ export default function ScanPage() {
   const [result, setResult] = useState<ScanResult | null>(null)
   const [fixes, setFixes] = useState<Record<string, FixLike>>({})
   const [repoSummary, setRepoSummary] = useState<string | null>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
 
   const reset = () => {
     setError(null)
@@ -146,19 +146,6 @@ export default function ScanPage() {
     } finally {
       setBusy(false)
     }
-  }
-
-  const onUpload = async (file: File) => {
-    const text = await file.text()
-    const guessed =
-      file.name.endsWith('.py') ? 'python'
-      : file.name.endsWith('.tsx') ? 'tsx'
-      : file.name.endsWith('.ts') ? 'typescript'
-      : 'javascript'
-    setCode(text)
-    setFilePath(file.name)
-    setLanguage(guessed)
-    await scanCode(text, file.name, guessed)
   }
 
   const scanRepo = async () => {
@@ -308,44 +295,7 @@ export default function ScanPage() {
               </Box>
             )}
 
-            {mode === 'upload' && (
-              <Box
-                onDragOver={e => e.preventDefault()}
-                onDrop={async e => {
-                  e.preventDefault()
-                  const file = e.dataTransfer.files?.[0]
-                  if (file) await onUpload(file)
-                }}
-                onClick={() => fileInput.current?.click()}
-                sx={{
-                  p: 7,
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  borderRadius: `${RADIUS.xl}px`,
-                  border: `1.5px dashed ${LINE.strong}`,
-                  transition: 'border-color .2s, background-color .2s',
-                  '&:hover': { borderColor: ACCENT.primary, backgroundColor: 'rgba(99,102,241,.05)' },
-                }}
-              >
-                <input
-                  ref={fileInput}
-                  type="file"
-                  hidden
-                  accept=".py,.js,.jsx,.ts,.tsx"
-                  onChange={async e => {
-                    const file = e.target.files?.[0]
-                    if (file) await onUpload(file)
-                  }}
-                />
-                <UploadFileRoundedIcon sx={{ fontSize: 34, color: 'text.disabled', mb: 1.5 }} />
-                <Typography sx={{ fontWeight: 640, mb: 0.5 }}>
-                  Drop a file here, or click to choose
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.disabled' }}>
-                  .py · .js · .jsx · .ts · .tsx — read in your browser, sent once for analysis
-                </Typography>
-              </Box>
-            )}
+            {mode === 'upload' && <BatchScan />}
 
             {mode === 'github' && (
               <Box>

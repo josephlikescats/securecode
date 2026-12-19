@@ -1,0 +1,294 @@
+{
+  "src/analysis/ir.py::__file__": {
+    "note": "Start here. Every other file in the system speaks in the types defined in this one file, so an hour spent here makes the rest of the codebase read almost like English. There are only four ideas: a Location (where something is), a FlowStep (one hop the data took), a TaintFinding (a complete source-to-sink story), and a ScanOutcome (what happened to one file)."
+  },
+  "src/analysis/ir.py::__module__": {
+    "note": "Read the docstring carefully: it explains the single most important design decision in the project. Every location is carried in TWO coordinate systems at once. That is not redundancy, it is what lets the research half recompute either fingerprint scheme from a single scan instead of re-scanning once per scheme.",
+    "watch": ["Two coordinate families: file+line (absolute) and function+offset+body-hash (relocatable).", "The absolute pair is what the shipped identifier hashes, and what makes it unstable."]
+  },
+  "src/analysis/ir.py::StepKind": {
+    "note": "The vocabulary of a flow. When the scanner prints 'source -> assign -> concat -> sink', these are those words. The set is deliberately small and closed: a step is recorded by KIND, never by line number, so moving code cannot change the step sequence. That property is what the proposed fingerprint repair is built on.",
+    "watch": ["Nine kinds, no more. If you cannot describe a propagation with one of these, the engine does not model it."]
+  },
+  "src/analysis/ir.py::Location": {
+    "note": "A point in source, in both coordinate systems. 'function', 'offset_in_function' and 'function_body_hash' are None at module scope, and that is honest rather than lazy: a finding at module level has no enclosing function to anchor to, so the relocatable schemes genuinely cannot identify it. The study reports those cells as skipped rather than inventing an anchor.",
+    "watch": ["frozen=True, so a Location can never be mutated after the analyser records it."]
+  },
+  "src/analysis/ir.py::Location.absolute": {
+    "note": "The coordinate pair the SHIPPED contract hashes. Two fields, file and line. When you hear '78% churn', this method returns the thing that churns."
+  },
+  "src/analysis/ir.py::Location.relocatable": {
+    "note": "The coordinate pair the PROPOSED repair hashes. No file path and no absolute line anywhere in it, which is why renaming a file or moving a function does not disturb it."
+  },
+  "src/analysis/ir.py::FlowStep": {
+    "note": "One hop. The 'normalised' method strips everything positional and keeps only the kind and the symbol, which is the form the repaired contract hashes. Compare the two representations side by side and the whole research question becomes obvious."
+  },
+  "src/analysis/ir.py::TaintFinding": {
+    "note": "The complete story of one vulnerability: where untrusted data entered, every step it took, where it arrived, which argument of which call, and what must hold for the code to be safe. Contrast this with the dataclass it replaced, which had a single line_number and no notion of a source at all.",
+    "watch": ["'suppressed_by' means a sanitiser neutralised the flow. The finding is KEPT, not deleted -- that is how 'fixed' is told from 'lost'.", "'unresolved_source' means the flow starts at a parameter with no visible caller: real but unconfirmed, reported but not gating."]
+  },
+  "src/analysis/ir.py::TaintFinding.stable_key": {
+    "note": "One of the most important twelve lines in the project. This is the identity used to decide whether a finding after an edit is the SAME finding as before. Read what goes into it: rule, sink callee, argument index, enclosing function, source symbol. Read what does not: the file path and the line number. That omission is deliberate -- it is what lets a baseline survive reformatting, and what lets the study recognise a finding after its function has been moved to another file.",
+    "watch": ["This is NOT one of the fingerprints under study. It is the ground-truth correspondence used to judge them.", "Known limitation: two sinks of the same callee in one scope collide. The study reports those cases rather than hiding them."]
+  },
+  "src/analysis/ir.py::normalise_source": {
+    "note": "Delegates to the token-level normaliser. The indirection exists so there is exactly one definition of 'the same code, formatted differently' in the whole system."
+  },
+  "src/analysis/rules.py::__file__": {
+    "note": "This file is the answer to 'how do you know what is dangerous?' and to 'what are the limits of your tool?'. It is pure data: 29 sink rules, 11 source rules, 12 sanitiser rules. Adding coverage means adding entries here, not writing a new analyser -- and the measured ceiling of the whole system is the size of this file."
+  },
+  "src/analysis/rules.py::__module__": {
+    "note": "The docstring states the two decisions worth defending in a viva. First, rules match RESOLVED ACCESS PATHS from the parse tree, not raw text, so a rule cannot fire on a name inside a comment. Second, sink rules name dangerous ARGUMENT POSITIONS, which is what distinguishes a concatenated query from a parameterised one."
+  },
+  "src/analysis/rules.py::matches": {
+    "note": "The whole pattern language, in about ten lines. Three forms: an exact dotted path ('os.system'), any receiver with a given final attribute ('*.execute', which catches cursor.execute, conn.execute and self.db.execute), and a prefix ('request.*'). Deliberately tiny -- a richer language would need its own tests and its own bugs.",
+    "watch": ["Try to break it mentally: does '*.execute' match 'executemany'? Read the endswith check and see why not."]
+  },
+  "src/analysis/rules.py::SinkRule": {
+    "note": "The single most important type in the catalogue. 'arg_indices' is the field that makes the tool able to tell a fix from a cosmetic edit. 'requires_kwarg' handles subprocess.run(cmd, shell=True), which is dangerous only with that keyword. 'safe_kwarg' handles yaml.load(data, Loader=SafeLoader), which is safe only with it.",
+    "watch": ["If someone asks 'how do you avoid flagging fixed code forever?', the answer is this dataclass."]
+  },
+  "src/analysis/rules.py::SanitizerRule": {
+    "note": "Sanitisers are SCOPED to CWE classes. html.escape neutralises cross-site scripting and does nothing for SQL injection, and the 'cwes' tuple encodes that. An empty tuple means it neutralises everything, which is true of int() because a numeric cast destroys any injectable structure."
+  },
+  "src/analysis/rules.py::RuleSet": {
+    "note": "A per-language bundle of sources, sinks and sanitisers, with three lookup methods. Note that Python and JavaScript get different catalogues but the SAME engine -- that separation is why adding a language is a front end plus a rule set rather than a rewrite."
+  },
+  "src/analysis/normalise.py::__file__": {
+    "note": "A small file that the research half depends on completely. Its job: decide when two pieces of source are 'the same code written differently'. Get this wrong and the proposed fingerprint repair churns on a reformat, which is exactly the thing it exists to survive."
+  },
+  "src/analysis/normalise.py::canonical_literal": {
+    "note": "This function exists because of a real bug that the research harness found and the unit tests missed. black rewrites 'x' to \"x\" and prettier does the same. The quote DELIMITER was reaching the hash, so the proposed contract churned on a pure reformat. This canonicalises the delimiter while leaving the content alone -- because a changed query string is a real change and must stay visible.",
+    "watch": ["Prefixes (f, r, b) are preserved, because an f-string interpolates and a plain string does not.", "Bare delimiters are handled too: Python 3.12+ tokenises an f-string into separate start and end tokens."]
+  },
+  "src/analysis/normalise.py::_python_tokens": {
+    "note": "Normalisation is defined on the TOKEN STREAM, not on text. A formatter cannot change tokens, but a genuine edit must. Note the fallback: if the region will not tokenise, it tries again dedented, because a method body extracted from a class arrives already indented."
+  },
+  "src/analysis/normalise.py::source_tokens": {
+    "note": "The public entry point. Dispatches to the Python tokeniser or the tree-sitter one, and falls back to a whitespace split rather than raising. A normaliser that throws would take a whole scan down for one odd file."
+  },
+  "src/analysis/languages/python_adapter.py::__file__": {
+    "note": "The heart of the system, and the file you must be able to talk about. It is an ABSTRACT INTERPRETER: it walks the program's syntax tree the way the program would run, but instead of real values it carries one bit of information -- is this value untrusted? -- plus the history of how it got that way. Take it in three passes: the TaintValue type, then the statement walker, then the expression evaluator."
+  },
+  "src/analysis/languages/python_adapter.py::__module__": {
+    "note": "The docstring lists the deliberate limits, and you should quote them before an examiner finds them: containers are field-insensitive, validation guards are not interpreted, loops are approximated by two passes rather than a fixpoint. Each is a choice to OVER-report rather than miss, which is the right direction for a security tool."
+  },
+  "src/analysis/languages/python_adapter.py::TaintValue": {
+    "note": "The abstract value. Everything the analyser knows about an expression lives here: whether it is tainted, where that taint entered, every step it has taken, which sanitisers it has passed, and whether it is 'symbolic'. Symbolic means 'whatever the caller passes in' -- taint that stands for an unknown rather than an observed source.",
+    "watch": ["'steps' is a tuple, not a list, so a value can be shared between branches without one mutating the other's history."]
+  },
+  "src/analysis/languages/python_adapter.py::TaintValue.is_blocked": {
+    "note": "Asks whether a sanitiser on this value neutralises a particular CWE. The marks are stored as 'sanitiserId@CWE' strings, with '*' meaning all. This is the mechanism that stops html.escape from silencing a SQL finding."
+  },
+  "src/analysis/languages/python_adapter.py::merge": {
+    "note": "The join operator, and the place where soundness is decided. Two rules, both deliberate: taint is the UNION (if either branch could be tainted, the result is tainted), and sanitisation is the INTERSECTION (a value is only clean if it was cleaned on EVERY path). Flip either and the analyser silently starts missing bugs.",
+    "watch": ["It keeps the SHORTER of the two step histories, so the reported flow is the simplest explanation rather than the first one found."]
+  },
+  "src/analysis/languages/python_adapter.py::collect_bound_names": {
+    "note": "Works out which names are bound in a scope so an UNBOUND name can be recognised. That matters because 'os.system(user_input)' where user_input is never assigned is a real finding -- the value comes from somewhere outside the file. Nested function and class bodies are not entered, because they are separate scopes, but their names are bound here."
+  },
+  "src/analysis/languages/python_adapter.py::PythonAnalyzer.scan": {
+    "note": "The top-level loop, and worth reading closely. It runs the analysis up to MAX_ROUNDS times. Round 0 establishes function summaries with clean parameters; later rounds let taint cross call boundaries using those summaries. It stops early when the summaries stop changing -- a fixpoint.",
+    "watch": ["Findings from the FINAL round are the ones kept. Earlier rounds exist only to build summaries."]
+  },
+  "src/analysis/languages/python_adapter.py::PythonAnalyzer._import_aliases": {
+    "note": "Builds the map that makes rules work. 'from os import system' means a bare 'system(...)' must still match the rule 'os.system'. Without this the catalogue would only fire on code that happens to spell calls the same way the rules do."
+  },
+  "src/analysis/languages/python_adapter.py::PythonAnalyzer._is_route": {
+    "note": "Detects an HTTP entry point by its decorator (@app.route, @app.get, @router.post). This matters enormously: every parameter of a route handler is attacker-controlled, so route detection is what turns an unconfirmed parameter finding into a confirmed one that gates the build."
+  },
+  "src/analysis/languages/python_adapter.py::PythonAnalyzer._access_path": {
+    "note": "Turns a syntax node into the dotted string the rules match against. Walk through it for 'self.db.execute': Attribute(execute) -> Attribute(db) -> Name(self), producing 'self.db.execute', which '*.execute' then matches."
+  },
+  "src/analysis/languages/python_adapter.py::PythonAnalyzer._loc": {
+    "note": "Builds a Location, filling BOTH coordinate systems at once -- absolute line and function-relative offset plus body hash. One method call, and the research half gets everything it needs for all three schemes."
+  },
+  "src/analysis/languages/python_adapter.py::_Context.run_stmt": {
+    "note": "The statement walker: one branch per Python statement type. The interesting ones are If (analyse both branches, then join), For and While (two passes to approximate loop-carried taint), and Assign (evaluate the right-hand side, then bind it to every target). Nested function and class definitions are skipped here because they are indexed and analysed separately.",
+    "watch": ["Scan the branch list and notice there is no branch for Assert or Global that changes taint -- those carry none."]
+  },
+  "src/analysis/languages/python_adapter.py::_Context.run_branches": {
+    "note": "Analyses alternative blocks from a COPY of the environment each, then joins the results with merge(). This is why taint assigned inside an if-branch is still visible after the if ends."
+  },
+  "src/analysis/languages/python_adapter.py::_Context.run_loop": {
+    "note": "Two passes, not a fixpoint, and the docstring says so. The second pass catches taint that a later iteration would carry back to an earlier line. It is an approximation, it is documented as one, and a third pass would rarely change anything."
+  },
+  "src/analysis/languages/python_adapter.py::_Context.bind": {
+    "note": "Records that a name now holds a value, appending an ASSIGN step if it is tainted. Tuple and list targets recurse, so 'a, b = tainted_pair' taints both -- field-insensitively, which is the documented over-approximation."
+  },
+  "src/analysis/languages/python_adapter.py::_Context.lookup": {
+    "note": "Reads a name's value, with one subtlety worth understanding: if 'req' is tainted, then 'req.query' and 'req.query.id' are tainted too. The prefix loop implements that, which is how attribute chains on a tainted object stay tainted without enumerating them."
+  },
+  "src/analysis/languages/python_adapter.py::_Context.eval": {
+    "note": "The expression evaluator, and the single most important method in the engine. Every expression form maps to a rule about how taint propagates: BinOp with + is a CONCAT, an f-string is a FORMAT, a subscript is an INDEX, a Compare is not tainted at all because a boolean is not the attacker's data. Read the whole chain once, slowly.",
+    "watch": ["Constant returns clean. That is why a hardcoded SQL string with no interpolation never produces a finding.", "Compare and BoolOp evaluate their children (so sinks inside them still fire) but return clean."]
+  },
+  "src/analysis/languages/python_adapter.py::_Context._source_value": {
+    "note": "Creates a freshly tainted value at a source, with the first FlowStep already attached. Everything downstream just appends to that history."
+  },
+  "src/analysis/languages/python_adapter.py::_Context._external_value": {
+    "note": "A name with no binding anywhere in the file -- so its origin is outside the analysed scope. Treated exactly like an unresolved parameter: tainted, marked symbolic, and discounted. This is what makes 'os.system(user_input)' a finding in a snippet, which is the common case when someone pastes code into the web UI."
+  },
+  "src/analysis/languages/python_adapter.py::_Context.eval_call": {
+    "note": "The busiest method in the engine, and the order of its checks is deliberate. Source first (a call can BE a source, like input()). Then sinks -- checked BEFORE sanitisation, so a sanitised flow is recorded as suppressed rather than silently dropped. Then interprocedural summaries. Then sanitisers. Then string propagators. Then local function summaries.",
+    "watch": ["Reversing the sink and sanitiser checks would lose the ability to tell a fix from a miss."]
+  },
+  "src/analysis/languages/python_adapter.py::_Context._check_sink": {
+    "note": "Where a finding is decided. Walk the three gates: requires_kwarg (shell=True must be present AND truthy), safe_kwarg (Loader=SafeLoader switches the sink off), then for each dangerous argument index, is the value tainted? Symbolic taint is recorded in the summary for callers AND reported here as unresolved, because the caller may simply not be in this file.",
+    "watch": ["This is the method to quote when asked how a parameterised query reports clean: the loop only looks at rule.arg_indices."]
+  },
+  "src/analysis/languages/python_adapter.py::_Context._check_call_summary": {
+    "note": "The interprocedural half. When a tainted value is passed to a function whose summary says that parameter reaches a sink, the finding is emitted with the SOURCE at this call site and the SINK at the real dangerous call inside the callee. Getting that attribution backwards was a real bug -- it pointed reviewers at innocent code."
+  },
+  "src/analysis/languages/python_adapter.py::_Context._emit": {
+    "note": "Builds the TaintFinding. Note the confidence arithmetic: the source rule's confidence times the sink rule's, times 0.9 if the flow crossed a call boundary, times 0.6 if the source is unresolved. That is how a parameter-sourced finding lands at 0.60 and therefore does not gate."
+  },
+  "src/analysis/languages/python_adapter.py::dedupe_findings": {
+    "note": "Collapses duplicates, and the shadowing rule matters: a CONFIRMED flow suppresses the unresolved report for the same rule and sink. Without it, a flow found both ways would be reported twice. Shared with the JavaScript analyser so both languages dedupe identically -- otherwise a cross-language comparison would be measuring the deduplication."
+  },
+  "src/analysis/languages/js_adapter.py::__file__": {
+    "note": "The same algorithm as the Python engine, over a tree-sitter concrete syntax tree instead of a typed AST. Read it after the Python one and most of it will be familiar. Concentrate on what is genuinely different: two sink shapes that have no Python analogue."
+  },
+  "src/analysis/languages/js_adapter.py::__module__": {
+    "note": "The docstring names the reason tree-sitter was adopted: brace matching cannot find where a function ends when a brace appears inside a string or a regex, and the study's own transformations create exactly those cases."
+  },
+  "src/analysis/languages/js_adapter.py::collect_declared_names": {
+    "note": "Collects every name bound anywhere in the file, deliberately WITHOUT regard to scope. The docstring explains why that is safe: it can only make a name look bound where it is not, which loses a finding rather than inventing one. Erring toward silence is right when the alternative is a false alarm."
+  },
+  "src/analysis/languages/js_adapter.py::_JsContext._assignment_sink": {
+    "note": "A JavaScript-only sink shape: 'el.innerHTML = tainted' is a sink reached with no function call at all. Python has nothing like this. If you only read one JS-specific method, read this one."
+  },
+  "src/analysis/languages/js_adapter.py::_JsContext._jsx_attribute_sink": {
+    "note": "The React sink: dangerouslySetInnerHTML. A JSX attribute, not a call and not an assignment -- a third shape. Worth knowing because this project's own frontend is React, so it is the sink most relevant to the code you are presenting."
+  },
+  "src/analysis/languages/js_adapter.py::JsAnalyzer._index_functions": {
+    "note": "Harder than its Python equivalent because JavaScript functions are often anonymous. Read the naming fallbacks: a variable declarator name, an object property key, and finally the enclosing call, which is how 'app.get(\"/x\", (req, res) => ...)' gets a readable scope name instead of 'anon3'."
+  },
+  "src/analysis/secrets.py::__file__": {
+    "note": "The one place in the system where pattern matching is the correct tool, because a committed credential genuinely IS a lexical property rather than a data flow. The discipline is that patterns are applied to string literals recovered from the PARSE TREE, never to raw lines -- which is what stops it firing on a token inside a comment or a docstring example."
+  },
+  "src/analysis/secrets.py::_classify": {
+    "note": "Three independent signals, in priority order: a known provider token shape (unambiguous, confidence 0.98), a string literal bound to a credential-ish name (0.7), and a long high-entropy literal bound to such a name (0.85). Note that known shapes are checked FIRST, which is why the placeholder filter cannot suppress a genuine AWS key."
+  },
+  "src/analysis/secrets.py::_is_placeholder": {
+    "note": "The precision machinery. 'your-api-key-here', 'changeme', '<token>' are not leaks, and a scanner that reports them gets ignored. The containment check is deliberately broad and runs only AFTER the known-shape test, so the small risk of a false negative is bounded."
+  },
+  "src/analysis/secrets.py::shannon_entropy": {
+    "note": "Standard information-theoretic entropy over the characters of the string. A random-looking 40-character hex string scores high; 'aaaaaaaa' scores near zero. Used only as a secondary signal, never alone."
+  },
+  "src/analysis/engine.py::__file__": {
+    "note": "Two jobs: route a file to the right language analyser, and adapt findings into the legacy dataclass that the fingerprint generator under study consumes. The second job is what lets the research half measure the SHIPPED identifier rather than a reimplementation of it."
+  },
+  "src/analysis/engine.py::to_legacy_finding": {
+    "note": "The bridge to the measurement subject. Read the docstring on 'id': it reproduces the shipped naming scheme, line number included, deliberately. Changing it would measure a scheme nobody ships. This is the most important four lines in the file for the research argument."
+  },
+  "src/analysis/engine.py::scan_source": {
+    "note": "The dispatch point. Python goes to the ast engine, JS/TS/TSX to tree-sitter. An unsupported extension returns a ScanOutcome carrying an error rather than raising -- so one odd file in a repository cannot take a whole scan down."
+  },
+  "src/scan/runner.py::__file__": {
+    "note": "Whole-program scanning: collect function summaries across every module first, then analyse each file with those summaries available, so a flow whose source and sink are in different files can be found. Measured honestly, it found zero extra findings on three real applications at 1.9x the runtime -- correct, but not where the gain is."
+  },
+  "src/cli/main.py::__file__": {
+    "note": "Where findings become a DECISION. Everything upstream produces information; this file turns it into an exit code, which is the only thing a CI system actually acts on. If you present one file end to end, make it this one."
+  },
+  "src/cli/main.py::build_parser": {
+    "note": "Read the flags as a design document. --fail-on sets the severity threshold. --diff-base scopes to changed files. --baseline accepts a backlog. --include-unresolved opts into stricter gating. --mode engine|hybrid|llm, where the help text states the rule that the model pass never gates.",
+    "watch": ["The epilog documents the three exit codes. Know them: 0 clean, 1 findings at or above the threshold, 2 the scan could not run."]
+  },
+  "src/cli/main.py::cmd_scan": {
+    "note": "The whole pipeline in one function: select files, scan, apply the baseline, render the report, decide the exit code. Trace the exit code backwards from the return statement and you will understand the gate completely.",
+    "watch": ["Exit 2 is deliberately distinct from exit 0. 'The scan could not run' must never be mistaken for 'the code is clean'."]
+  },
+  "src/report/sarif.py::__file__": {
+    "note": "SARIF is the standard format GitHub reads to populate the Security tab. This file is why a finding appears there with its full source-to-sink path rather than as a bare line number."
+  },
+  "src/report/sarif.py::_code_flow": {
+    "note": "The method that makes the Security tab worth looking at. It translates the engine's FlowStep list into SARIF threadFlow locations, so GitHub renders the taint path step by step. Most scanners emit a location; this emits the route.",
+    "watch": ["If an examiner asks what makes your CI output better than a linter's, this is the concrete answer."]
+  },
+  "src/report/sarif.py::_rule_descriptor": {
+    "note": "Declares each rule to SARIF consumers with its CWE mapping, so GitHub can group findings by weakness class and link to the CWE definition."
+  },
+  "src/models/attack_fingerprint.py::__file__": {
+    "note": "Read this file as EVIDENCE, not as code to admire. It is the measurement subject of the research half, and it is deliberately left unmodified -- its defects are the result. If you 'fix' it, the study stops measuring the system that was actually shipped, and a test will fail to tell you so."
+  },
+  "src/models/attack_fingerprint.py::AttackFingerprintGenerator.generate": {
+    "note": "Builds the hashed payload and takes a SHA-256 over canonical JSON. Look at the payload dictionary and count how many of its keys carry the sink's line number: finding_id (which is literally rule plus line), source_location, sink_location, and data_flow_path (whose strings embed file and line). Four independent routes. That count IS the headline research finding.",
+    "watch": ["This is the function behind '78.05% churn' and behind 'removing any one field changes nothing'."]
+  },
+  "src/models/attack_fingerprint.py::AttackFingerprintGenerator._data_flow": {
+    "note": "The defect, in twenty lines. The paper describes source and sink as file-and-line PAIRS. Read what this actually does: it builds ONE location from finding.line_number and assigns it to both source and sink. Measured on a real fixture, the engine resolves source line 13 and sink line 16; this records 16 and 16.",
+    "watch": ["It also rewrites the sink line to the FIRST line in the file whose text equals the snippet, so an identical line added earlier silently relocates the recorded sink.", "The 'data_flow_path' is three f-strings. No propagation is analysed anywhere in this file."]
+  },
+  "src/models/attack_fingerprint.py::AttackFingerprintGenerator._invariant": {
+    "note": "Selected from a per-category lookup, so every finding of a category shares one invariant string. The paper describes this as a per-finding semantic invariant. That gap between documentation and implementation is itself reportable."
+  },
+  "fpstudy/model.py::__file__": {
+    "note": "The study's data model. Small file, but the Outcome enum in it is the part that determines whether the research is honest, so read that enum slowly."
+  },
+  "fpstudy/model.py::Outcome": {
+    "note": "Seven outcomes, and the separation between two of them is the integrity of the whole study. CHURNED means the identifier changed. LOST means our detector stopped reporting the finding after an edit that should not have fixed anything -- that is OUR defect, not the scheme's failure. Folding LOST into CHURNED would inflate the result in favour of our own thesis.",
+    "watch": ["It paid off: two of our own transformation bugs produced twelve spurious LOST cells that would otherwise have looked like churn."]
+  },
+  "fpstudy/model.py::Outcome.is_evaluable": {
+    "note": "Only STABLE and CHURNED count toward a rate. Skips, losses and errors are reported beside every figure but never form a denominator."
+  },
+  "fpstudy/model.py::Tally.churn_rate": {
+    "note": "Returns None, never 0.0, when nothing was evaluable. The docstring says why in one line: an absent measurement is not a measurement of zero. That distinction is what keeps an empty cell out of the paper as a fake success."
+  },
+  "fpstudy/schemes.py::__file__": {
+    "note": "The three identifier schemes being compared. Scheme 1 calls the SHIPPED generator for real. Scheme 2 is a REIMPLEMENTATION of the industrial scheme -- say so every time you mention it. Scheme 3 is the repair that was proposed and then measured."
+  },
+  "fpstudy/schemes.py::verify_payload_reconstruction": {
+    "note": "A small function doing important work. The field ablation rebuilds the shipped payload from the generator's own output and drops one key. That is only meaningful if the rebuild reproduces the shipped identifier EXACTLY, and this asserts it. If the shipped payload ever changes, the test suite fails loudly instead of silently measuring a stale contract.",
+    "watch": ["Quote this if asked 'how do you know your ablation measures the real thing?'"]
+  },
+  "fpstudy/schemes.py::SecureAIScheme.combined_ablations": {
+    "note": "Produces the headline result. Single-field ablation cannot locate the instability, because the line number reaches the digest through four independent fields and removing one leaves three. This builds the CUMULATIVE series instead: drop one, then two, then three, then all four. Only the last step changes anything, and it changes it to zero.",
+    "watch": ["78.05 / 78.05 / 78.05 / 78.05 / 0.0 -- those five numbers are the project's strongest claim."]
+  },
+  "fpstudy/schemes.py::ScopeOffsetScheme.fingerprint": {
+    "note": "A reimplementation of GitLab's published scope-plus-offset approach. The file path is deliberately excluded, which is why it survives a file rename -- and why it cannot distinguish two identical findings in different files."
+  },
+  "fpstudy/schemes.py::NormalisedFunctionScheme.fingerprint": {
+    "note": "The proposed repair. Three deliberate differences: no file path or absolute line anywhere, an offset counted in TOKENS rather than lines (so a blank line cannot move it), and the flow expressed as step kinds with no positions. Measured result: much better on blank lines (3.7% against 100%), worse on renames (100%), and worse than the baseline overall."
+  },
+  "fpstudy/transforms.py::__file__": {
+    "note": "Eight edits that are supposed to leave the vulnerability intact. The important design point is in the module docstring: that intention is NOT trusted. The harness re-runs the detector after every transformation and discards any case where the finding stops being reported."
+  },
+  "fpstudy/transforms.py::t1_blank_line_above_sink": {
+    "note": "The simplest possible non-fixing edit: insert one empty line above the sink. The shipped identifier changes 100% of the time. If you need one sentence to show the problem is real, this is it."
+  },
+  "fpstudy/transforms.py::t3_format": {
+    "note": "Runs the real formatter -- black for Python, prettier for JavaScript -- on a temporary copy. A MISSING formatter is recorded as a skip, never as 'no churn'. The docstring explains why: treating an absent tool as a passing result would quietly delete a whole transformation class from the findings.",
+    "watch": ["This transform produced the counter-example to GitLab's published claim: 58.1% churn on a faithful reimplementation of their scheme."]
+  },
+  "fpstudy/transforms.py::t5_move_within_file": {
+    "note": "Note the guard at the top: it REFUSES to relocate a method. Lifting a method to module scope unbinds self and changes the qualified name, which is a semantic change rather than a cosmetic one. An earlier version did it anyway, and the resulting findings were recorded as LOST -- a transform bug masquerading as a detector limitation."
+  },
+  "fpstudy/transforms.py::t6_move_to_new_file": {
+    "note": "The hardest transformation, and the case the industrial scheme's own documentation concedes it fails. Module-level imports AND simple assignments are copied across, because a route handler's decorator refers to one of them, and leaving it behind would stop the parameters being attacker-controlled."
+  },
+  "fpstudy/transforms.py::t8_extract_adjacent_block": {
+    "note": "Lifts a statement the flow does not touch into a helper. A bare expression statement is chosen because it produces no value anything else could depend on, so extraction cannot change behaviour. The helper is appended at MODULE level -- an earlier version inserted it above the function, which landed inside the enclosing class body and nested the original method inside its own helper."
+  },
+  "fpstudy/transforms.py::_python_rename_token": {
+    "note": "Renames via the TOKEN STREAM, not a regular expression. A regex would also rewrite the name inside strings and comments, which would turn a rename into an unrelated content change and corrupt the measurement."
+  },
+  "fpstudy/harness.py::__file__": {
+    "note": "Runs the matrix. The four-step protocol in the module docstring is the methodology section of the paper, so read it as prose and be able to recite the order: apply, re-detect, match, only then compare."
+  },
+  "fpstudy/harness.py::run_case": {
+    "note": "One row of the matrix, and the order of operations is the whole method. Apply the transformation. Re-run the detector over the transformed world. Match the finding by stable_key -- which contains no path and no line, so a relocated finding is still recognised. If there is no match, the cell is LOST and never reaches the churn rate. Only then are fingerprints compared.",
+    "watch": ["A transformation that raises is caught and recorded as ERROR. A broken transform must not abort an 19,000-cell run."]
+  },
+  "fpstudy/harness.py::build_cases": {
+    "note": "Builds one case per reported finding from real scans -- never hand-authored. Findings whose source is unresolved are excluded by default, because their attacker reachability is unconfirmed and mixing them with confirmed flows would mix two populations. That exclusion is why 1,968 findings produced only 109 cases."
+  },
+  "fpstudy/harness.py::run_fix_arm": {
+    "note": "The arm that produced the negative result. When a genuine fix removes the finding, there is no second identifier to compare, so the cell is FIXED_ABSENT. Read the comment: that absence IS the study's central point -- the identifier carries no information about closure, because at closure it stops existing."
+  },
+  "fpstudy/harness.py::summarise": {
+    "note": "Computes the per-scheme and per-cell tallies and the RQ2 separation. Note that separation is only defined when BOTH arms produced evaluable cells; when every fix removes its finding, the fix arm has none and this returns None rather than inventing a zero."
+  }
+}

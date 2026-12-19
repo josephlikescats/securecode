@@ -1,0 +1,22 @@
+{
+  "request": {
+    "code": "// DEMO SOURCE ONLY: scan this file; do not run it.\napp.get(\"/preview\", (req, res) => {\n  const content = req.query.html;\n  document.getElementById(\"preview\").textContent = content;\n});\n",
+    "language": "javascript",
+    "file_path": "demo/fixtures/javascript/xss_fixed.js"
+  },
+  "response": {
+    "scan_id": "9422f392-8504-4efe-aaed-057ff79489cd",
+    "file_path": "demo/fixtures/javascript/xss_fixed.js",
+    "language": "javascript",
+    "findings": [],
+    "fingerprints": [],
+    "scan_time_ms": 0.9535000426694751,
+    "lines_scanned": 5,
+    "has_issues": false,
+    "functions_analyzed": 1,
+    "parse_ok": true,
+    "error": null,
+    "suppressed": 0,
+    "scanned_at": "2026-10-16T08:19:54.097645"
+  }
+}

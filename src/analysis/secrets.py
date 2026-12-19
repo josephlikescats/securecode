@@ -72,6 +72,10 @@ MIN_ENTROPY_LENGTH = 20
 MIN_ENTROPY_BITS = 3.2
 
 
+# Shannon entropy over the characters of a string, in bits per character.
+# A 40-character random hex key scores high; "aaaaaaaa" scores near zero.
+# Used only as a SECONDARY signal, never on its own -- entropy alone would
+# flag base64 payloads, hashes and minified code.
 def shannon_entropy(text: str) -> float:
     if not text:
         return 0.0
@@ -82,6 +86,9 @@ def shannon_entropy(text: str) -> float:
     )
 
 
+# The precision machinery. "your-api-key-here", "changeme" and "<token>"
+# are not leaks, and a scanner that reports them stops being read. This runs
+# AFTER the known-provider-shape test, so it can never suppress a real key.
 def _is_placeholder(value: str) -> bool:
     stripped = value.strip()
     if PLACEHOLDER.match(stripped):
@@ -94,6 +101,12 @@ def _is_placeholder(value: str) -> bool:
     return stripped.startswith("$") or stripped.startswith("%")
 
 
+# Three independent signals, in priority order:
+#   1. a known provider token shape   -- unambiguous, confidence 0.98
+#   2. a literal bound to a secret-ish name -- confidence 0.70
+#   3. a long high-entropy literal bound to such a name -- confidence 0.85
+# Shapes are checked first precisely so the placeholder filter below cannot
+# throw away a genuine AWS key that happens to contain the word "example".
 def _classify(name: str, value: str) -> Optional[tuple[str, str, Severity, float]]:
     """Return (rule_id, label, severity, confidence) for a literal, or None."""
     for label, pattern in KNOWN_SHAPES:
@@ -122,6 +135,10 @@ def _classify(name: str, value: str) -> Optional[tuple[str, str, Severity, float
     )
 
 
+# Builds a TaintFinding so a literal secret flows through exactly the same
+# reporting, gating and SARIF path as a taint finding. Source and sink are
+# the same location here, because a committed credential has no data flow --
+# it is a lexical property, which is why pattern matching is correct for it.
 def _finding(
     rule_id: str,
     label: str,
@@ -153,6 +170,11 @@ def _finding(
     )
 
 
+# Walks the Python parse tree and inspects only string LITERALS in binding
+# positions: assignments, annotated assignments, keyword arguments and dict
+# values. That is the whole reason this does not fire on a credential
+# mentioned in a comment or shown in a docstring example -- those are not
+# literals in a binding position, so they are never even looked at.
 def scan_python_secrets(source: str, path: str) -> list[TaintFinding]:
     try:
         tree = ast.parse(source)
@@ -216,6 +238,9 @@ def scan_python_secrets(source: str, path: str) -> list[TaintFinding]:
     return _dedupe(findings)
 
 
+# The same idea over a tree-sitter tree: variable declarators, assignments
+# and object properties. Comment nodes are skipped explicitly at the top of
+# the walk.
 def scan_js_secrets(source: str, path: str, language: str = "javascript") -> list[TaintFinding]:
     from src.analysis.languages.js_adapter import _parser
 
