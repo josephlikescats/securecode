@@ -23,6 +23,14 @@ import SectionLabel from '../components/marketing/SectionLabel'
 
 const CAPABILITIES = [
   {
+    title: 'Argument position, not function name',
+    body:
+      'cursor.execute(query) and cursor.execute(sql, params) are the same call to '
+      + 'a keyword search. Rules name the dangerous argument index, so a value '
+      + 'bound as a parameter is silent and one concatenated into the statement '
+      + 'is not. It is what separates a real fix from a cosmetic edit.',
+  },
+  {
     title: 'Source-to-sink tracing',
     body:
       'Untrusted input is followed through assignments, calls and string building '
@@ -35,6 +43,14 @@ const CAPABILITIES = [
       'A flow that passes through a function which neutralises it is not reported. '
       + 'That is the difference between tracing data and matching a pattern — the '
       + 'parameterised query below stays silent.',
+  },
+  {
+    title: 'Flows that cross files',
+    body:
+      'Function summaries record which parameters reach a sink, so a route in one '
+      + 'module and the query helper it calls in another are one finding with the '
+      + 'path across both. Where the caller cannot be seen, the flow is reported '
+      + 'at reduced confidence rather than asserted.',
   },
   {
     title: 'Dependencies checked against OSV',
@@ -51,6 +67,24 @@ const CAPABILITIES = [
 ]
 
 const LANGUAGES = ['Python', 'JavaScript', 'TypeScript', 'TSX']
+
+/**
+ * Figures from the project's own measurements, not marketing.
+ *
+ * Recall was measured by running the scanner over 39 real CVEs and checking
+ * whether a finding landed in a file the official fix commit changed. The
+ * false-positive figure is confirmed findings across 38 real project files.
+ * The uncomfortable number is here on purpose: a page that prints 35.9% is
+ * making a claim a reader can check, and one that prints "99% accurate" is
+ * not.
+ */
+const MEASURED = [
+  { value: '41', label: 'sink rules across 12 CWE classes' },
+  { value: '39', label: 'real CVEs measured against' },
+  { value: '35.9%', label: 'found a flaw in a file the official fix changed' },
+  { value: '0', label: 'confirmed false positives on 38 real project files' },
+  { value: '478', label: 'tests, all passing' },
+]
 
 export default function Landing() {
   return (
@@ -151,8 +185,60 @@ export default function Landing() {
         </Container>
       </Box>
 
+      {/* ---------------------------------------------------- measured */}
+      <Box
+        component="section"
+        sx={{ borderTop: `1px solid ${LINE.base}`, borderBottom: `1px solid ${LINE.base}` }}
+      >
+        <Container maxWidth="lg">
+          <motion.div initial="initial" whileInView="animate" viewport={inView} variants={listVariants}>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'repeat(2, 1fr)',
+                  md: `repeat(${MEASURED.length}, 1fr)`,
+                },
+                // Hairlines between cells rather than around them, so the band
+                // reads as one instrument panel instead of five cards.
+                '& > *': {
+                  py: { xs: 3, md: 4 },
+                  px: { xs: 2, md: 2.5 },
+                  borderRight: { md: `1px solid ${LINE.base}` },
+                },
+                '& > *:last-of-type': { borderRight: 'none' },
+              }}
+            >
+              {MEASURED.map(metric => (
+                <MotionBox key={metric.label} variants={itemVariants}>
+                  <Typography
+                    sx={{
+                      ...NUMERIC,
+                      fontFamily: MONO_STACK,
+                      fontSize: { xs: '1.5rem', md: '1.8rem' },
+                      fontWeight: 600,
+                      letterSpacing: TRACKING.display,
+                      lineHeight: 1,
+                      color: ACCENT.primaryBright,
+                    }}
+                  >
+                    {metric.value}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{ display: 'block', mt: 1, color: 'text.disabled', lineHeight: 1.45 }}
+                  >
+                    {metric.label}
+                  </Typography>
+                </MotionBox>
+              ))}
+            </Box>
+          </motion.div>
+        </Container>
+      </Box>
+
       {/* ------------------------------------------------- the mechanism */}
-      <Container maxWidth="lg" component="section" sx={{ pb: { xs: 8, md: 12 } }}>
+      <Container maxWidth="lg" component="section" sx={{ pt: { xs: 8, md: 12 }, pb: { xs: 8, md: 12 } }}>
         <motion.div initial="initial" whileInView="animate" viewport={inView} variants={revealVariants}>
           <SectionLabel>How a finding is produced</SectionLabel>
           <Typography variant="h2" sx={{ mt: 1.5, mb: 1.5, maxWidth: 740 }}>
@@ -163,6 +249,24 @@ export default function Landing() {
             is not, and the difference is not textual.
           </Typography>
           <FlowDiagram />
+
+          {/* A plain anchor, not a router link: the walkthrough is a static
+              page served from public/, outside the single-page app. */}
+          <Box sx={{ mt: 4 }}>
+            <Button
+              component="a"
+              href="/walkthrough.html"
+              variant="outlined"
+              size="large"
+              endIcon={<ArrowForwardRoundedIcon />}
+            >
+              Watch a real flow, step by step
+            </Button>
+            <Typography variant="caption" sx={{ display: 'block', mt: 1.5, color: 'text.disabled' }}>
+              Six acts, animated from the engine&apos;s own output — including the
+              measurement that did not improve.
+            </Typography>
+          </Box>
         </motion.div>
       </Container>
 
@@ -172,7 +276,7 @@ export default function Landing() {
           <motion.div initial="initial" whileInView="animate" viewport={inView} variants={revealVariants}>
             <SectionLabel>What it checks</SectionLabel>
             <Typography variant="h2" sx={{ mt: 1.5, mb: 5, maxWidth: 740 }}>
-              Four checks, each answerable
+              Six checks, each answerable
             </Typography>
           </motion.div>
 
@@ -240,14 +344,23 @@ export default function Landing() {
             </Typography>
             <Typography sx={{ color: 'text.secondary', maxWidth: 680, mb: 2.5 }}>
               A scanner that claims to find everything is lying about the ones it
-              misses. This one analyses a file at a time, so a flow that begins in a
-              caller it cannot see is reported at reduced confidence rather than
-              asserted. Four languages are supported; anything else is skipped and
-              counted, never silently ignored.
+              misses. Measured against 39 real CVEs, this one found a flaw in a file
+              the official fix changed in just over a third of them. The binding
+              limit is the sink catalogue: a weakness reached through a framework&apos;s
+              own rendering path has no named call to match, and a bug in a weak
+              validator has no data flow for any taint engine to follow.
+            </Typography>
+            <Typography sx={{ color: 'text.secondary', maxWidth: 680, mb: 2.5 }}>
+              Four languages are supported; anything else is skipped and counted,
+              never silently ignored. Where a flow begins in a caller that is not in
+              scope, it is reported at reduced confidence rather than asserted.
             </Typography>
             <Typography sx={{ color: 'text.secondary', maxWidth: 680 }}>
-              Dependency results say whether the advisory database was actually
-              reached. If it was not, the scan says so instead of reporting a clean
+              The parts that could fail quietly are the ones made loud. A file that
+              will not parse is reported as not analysed. A language whose parser is
+              missing voids the result entirely rather than passing the build. And
+              dependency results say whether the advisory database was actually
+              reached — if it was not, the scan says so instead of reporting a clean
               bill of health.
             </Typography>
           </Box>
