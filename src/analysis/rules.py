@@ -14,8 +14,8 @@ edit the study treats as a genuine fix.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, replace
+from typing import Iterable, Optional
 
 from src.analysis.ir import Severity
 
@@ -81,6 +81,12 @@ class SinkRule:
     # Keyword whose presence makes the call safe, e.g. yaml.load(Loader=SafeLoader).
     safe_kwarg: tuple[str, ...] = ()
     confidence: float = 1.0
+    # Where this rule came from. "builtin" for the hand-written catalogue in
+    # this file; "authored" for the data-file rules we wrote; "codeql-mad" for
+    # rows imported from GitHub's MIT-licensed Models-as-Data files. Carried
+    # so `securecode rules` can attribute every rule and so a licence notice
+    # can be generated from the catalogue rather than maintained by hand.
+    provenance: str = "builtin"
 
 
 @dataclass(frozen=True)
@@ -561,3 +567,86 @@ RULESETS = {
     "typescript": TS_RULES,
     "tsx": TSX_RULES,
 }
+
+
+# --------------------------------------------------------------------------
+# Data-file rules
+# --------------------------------------------------------------------------
+#
+# The hand-written catalogue above is the core; the data files in rules_data/
+# extend it. The merge happens here, at import time, so that every consumer --
+# the engine, `securecode rules`, the recall harness -- sees one catalogue and
+# no caller has to know the split exists.
+#
+# The import is deliberately at the bottom of the module: rules_loader needs
+# SinkRule and RECEIVER from here, and by this line both are defined.
+#
+# A broken data file raises rather than degrading to the built-in catalogue.
+# Quietly scanning with a shorter sink list is the same failure mode as
+# quietly scanning with no parser: it reports "no findings" for a reason that
+# has nothing to do with the code under test.
+
+
+def _without_duplicates(
+    candidates: "Iterable[SinkRule]", existing: tuple["SinkRule", ...]
+) -> list["SinkRule"]:
+    """Strip patterns the built-in catalogue already claims.
+
+    Imported data overlaps the hand-written rules: CodeQL's SQL models name
+    ``query``, and so does ``js-sqli``. Left alone, one tainted
+    ``db.query(...)`` call produces two findings for the same flow -- noise
+    in a report and a broken count in anything that asserts on it.
+
+    The built-in rule wins, because it was written against this engine's
+    argument-position model and is covered by the test suite. A data rule
+    left with no patterns is dropped entirely rather than kept as an empty
+    shell. What was dropped is recorded in :data:`SUPPRESSED_DATA_PATTERNS`
+    so the catalogue can account for it instead of losing it silently.
+    """
+    claimed = {pattern for rule in existing for pattern in rule.patterns}
+    kept: list[SinkRule] = []
+    for rule in candidates:
+        patterns = tuple(p for p in rule.patterns if p not in claimed)
+        dropped = [p for p in rule.patterns if p in claimed]
+        if dropped:
+            record = SUPPRESSED_DATA_PATTERNS.setdefault(rule.id, [])
+            # typescript and tsx re-merge the JavaScript rules, so only
+            # record each pattern once.
+            record.extend(p for p in dropped if p not in record)
+        if not patterns:
+            continue
+        kept.append(replace(rule, patterns=patterns))
+    return kept
+
+
+#: Data-file patterns dropped because a built-in rule already claims them,
+#: keyed by the data rule's id. Reported by `securecode rules` rather than
+#: discarded, so the catalogue can always account for every imported row.
+SUPPRESSED_DATA_PATTERNS: dict[str, list[str]] = {}
+
+
+def _merge_data_rules() -> dict[str, "RuleSet"]:
+    from src.analysis.rules_loader import load_sinks
+
+    loaded = load_sinks()
+    merged: dict[str, RuleSet] = {}
+    for language, ruleset in RULESETS.items():
+        # typescript and tsx share the JavaScript catalogue, so they take the
+        # JavaScript data rules too.
+        key = "javascript" if language in ("typescript", "tsx") else language
+        extra = tuple(_without_duplicates(loaded.get(key, ()), ruleset.sinks))
+        merged[language] = RuleSet(
+            language=ruleset.language,
+            sources=ruleset.sources,
+            sinks=ruleset.sinks + extra,
+            sanitizers=ruleset.sanitizers,
+        )
+    return merged
+
+
+RULESETS = _merge_data_rules()
+
+PYTHON_RULES = RULESETS["python"]
+JS_RULES = RULESETS["javascript"]
+TS_RULES = RULESETS["typescript"]
+TSX_RULES = RULESETS["tsx"]

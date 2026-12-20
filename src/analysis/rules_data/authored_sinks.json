@@ -1,0 +1,163 @@
+{
+  "_comment": "Hand-authored sink rules, written for this project from the public API documentation of the libraries named. Added after measuring detection recall over 39 real CVEs, which showed the sink catalogue -- not analysis depth -- was the binding constraint. Nothing here is copied from another scanner's rule set.",
+  "_method": "Each pattern is screened for one thing before inclusion: can this method name appear on an ordinary object, where a tainted argument would be harmless? This scanner matches by name, not by type, so a name that is dangerous on one class and harmless on another cannot be used. Names rejected on that ground are recorded in _rejected below, because the reasoning is the valuable part.",
+  "_rejected": {
+    "*.append / *.prepend (jQuery XSS)": "jQuery's .append(htmlString) parses HTML and is a real XSS sink, but the DOM's own Element.append(string) inserts a *text node* and is safe. The two are indistinguishable by name, and the safe one is far more common, so including these would manufacture false positives.",
+    "*.after / *.before / *.replaceWith": "Same problem: jQuery parses HTML, the DOM equivalents insert text.",
+    "*.setAttribute": "Dangerous only for href/src/srcdoc/on* attributes. The attribute name is the first argument, which this sink model cannot condition on.",
+    "*.find / *.filter / *.update (NoSQL)": "Rejected by the MaD importer for the same reason -- Array.prototype.find is ubiquitous.",
+    "sh.* (command injection)": "The `sh` library turns any attribute into a command, so a correct rule is `sh.<anything>`, which would match far too broadly on a name-based matcher."
+  },
+
+  "sinks_by_language": {
+    "javascript": [
+      {
+        "id": "js-xss-jquery-html",
+        "patterns": ["*.html", "*.wrap", "*.wrapAll", "*.wrapInner"],
+        "arg_indices": [0],
+        "cwe": "CWE-79",
+        "category": "xss",
+        "severity": "high",
+        "title": "Cross-site scripting via jQuery HTML insertion",
+        "invariant": "Untrusted input must not be parsed as HTML. Use .text() instead of .html().",
+        "confidence": 0.9,
+        "provenance": "authored",
+        "note": "These four names exist only on jQuery objects and always parse their argument as HTML. Unlike .append, there is no same-named DOM method with safe text semantics, so the name alone is sufficient evidence."
+      },
+      {
+        "id": "js-xss-angular-trust",
+        "patterns": [
+          "*.trustAsHtml", "*.trustAsJs", "*.trustAsResourceUrl",
+          "*.bypassSecurityTrustHtml", "*.bypassSecurityTrustScript",
+          "*.bypassSecurityTrustUrl", "*.bypassSecurityTrustResourceUrl",
+          "*.bypassSecurityTrustStyle"
+        ],
+        "arg_indices": [0],
+        "cwe": "CWE-79",
+        "category": "xss",
+        "severity": "critical",
+        "title": "Cross-site scripting via an explicit sanitiser bypass",
+        "invariant": "A sanitiser bypass must never receive untrusted input -- that is the whole point of the bypass.",
+        "confidence": 1.0,
+        "provenance": "authored",
+        "note": "Angular and AngularJS. These names say in the method name that escaping is being switched off, so a tainted argument is unambiguous."
+      },
+      {
+        "id": "js-cmdi-shell-option",
+        "patterns": ["child_process.spawn", "child_process.spawnSync", "cp.spawn", "cp.spawnSync"],
+        "arg_indices": [0],
+        "cwe": "CWE-78",
+        "category": "injection",
+        "severity": "critical",
+        "title": "Command injection via spawn with a shell",
+        "invariant": "An argument vector is safe; a shell string is not.",
+        "confidence": 0.85,
+        "provenance": "authored",
+        "note": "spawn is safe without shell:true, which is why exec/execSync are covered separately. Kept because the shell option is a common retrofit."
+      }
+    ],
+
+    "python": [
+      {
+        "id": "py-xss-django-safe",
+        "patterns": [
+          "mark_safe", "django.utils.safestring.mark_safe",
+          "SafeString", "django.utils.safestring.SafeString",
+          "format_html", "django.utils.html.format_html"
+        ],
+        "arg_indices": [0],
+        "cwe": "CWE-79",
+        "category": "xss",
+        "severity": "high",
+        "title": "Cross-site scripting via Django mark_safe",
+        "invariant": "mark_safe asserts a string is already escaped. Untrusted input does not satisfy that.",
+        "confidence": 1.0,
+        "provenance": "authored"
+      },
+      {
+        "id": "py-sqli-raw-extra",
+        "patterns": [
+          "*.exec_driver_sql", "*.extra", "RawSQL", "django.db.models.RawSQL",
+          "*.from_statement"
+        ],
+        "arg_indices": [0],
+        "cwe": "CWE-89",
+        "category": "injection",
+        "severity": "critical",
+        "title": "SQL injection via a raw-SQL escape hatch",
+        "invariant": "Use bound parameters. String concatenation into SQL is never safe.",
+        "confidence": 0.9,
+        "provenance": "authored",
+        "note": "Complements the existing *.execute / *.raw rule. .extra() is Django's deprecated raw-where clause; exec_driver_sql is SQLAlchemy's."
+      },
+      {
+        "id": "py-deser-unsafe-load",
+        "patterns": [
+          "yaml.unsafe_load", "yaml.full_load", "torch.load", "joblib.load",
+          "pandas.read_pickle", "pd.read_pickle", "shelve.open",
+          "cPickle.load", "cPickle.loads", "_pickle.load", "_pickle.loads"
+        ],
+        "arg_indices": [0],
+        "cwe": "CWE-502",
+        "category": "deserialization",
+        "severity": "critical",
+        "title": "Deserialization of untrusted data",
+        "invariant": "These loaders can construct arbitrary objects, which means arbitrary code.",
+        "confidence": 1.0,
+        "provenance": "authored",
+        "note": "CWE-502 scored 0% on CWE-match over the corpus despite pickle and yaml.load already being covered -- these are the loaders that were missing."
+      },
+      {
+        "id": "py-cmdi-task-runners",
+        "patterns": [
+          "invoke.run", "fabric.api.run", "fabric.api.local", "fabric.api.sudo",
+          "pty.spawn", "commands.getoutput", "commands.getstatusoutput",
+          "asyncio.create_subprocess_shell", "os.spawnl", "os.spawnv",
+          "os.spawnve", "os.posix_spawn"
+        ],
+        "arg_indices": [0],
+        "cwe": "CWE-78",
+        "category": "injection",
+        "severity": "critical",
+        "title": "Command injection via a task runner or process spawn",
+        "invariant": "A command must not be assembled from untrusted input.",
+        "confidence": 1.0,
+        "provenance": "authored",
+        "note": "CWE-78 scored 0% on CWE-match: os.system and subprocess were covered, but these were not."
+      },
+      {
+        "id": "py-ssrf-clients",
+        "patterns": [
+          "requests.request", "requests.head", "requests.patch", "requests.options",
+          "httpx.post", "httpx.put", "httpx.delete", "httpx.request", "httpx.stream",
+          "aiohttp.request", "urllib.request.Request", "urllib3.PoolManager.request"
+        ],
+        "arg_indices": [0, 1],
+        "cwe": "CWE-918",
+        "category": "ssrf",
+        "severity": "high",
+        "title": "Server-side request forgery",
+        "invariant": "A request target must not be chosen by untrusted input.",
+        "confidence": 0.9,
+        "provenance": "authored",
+        "note": "Methods that take the URL in argument 1 after a verb (requests.request('GET', url)) need both indices."
+      },
+      {
+        "id": "py-path-traversal-extra",
+        "patterns": [
+          "send_from_directory", "flask.send_from_directory",
+          "aiofiles.open", "os.scandir", "os.listdir", "glob.glob", "glob.iglob"
+        ],
+        "arg_indices": [0, 1],
+        "cwe": "CWE-22",
+        "category": "path",
+        "severity": "high",
+        "title": "Path traversal",
+        "invariant": "A path built from untrusted input must be confined to an intended directory.",
+        "confidence": 0.85,
+        "provenance": "authored",
+        "note": "Path traversal is the class this scanner already detects best (55.6% over the corpus); these extend it to Flask's static-file helper and async IO."
+      }
+    ]
+  }
+}
