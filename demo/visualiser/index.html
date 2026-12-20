@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SecureCode — Inside the Scanner</title>
+<!--
+  A walkthrough of what this scanner actually does, built on real output.
+
+  Every number, flow step and line number on this page came from running the
+  tool, not from a mockup. The taint flow in Act II is the six steps the engine
+  emitted for demo/scenario/report_export.vulnerable.py.txt; the line numbers
+  are the ones it reported, including the one that looks off (the concatenation
+  is attributed to line 33, where the expression begins, not line 34 where the
+  `+` is written -- Python's AST puts a multi-line BinOp at its first operand).
+
+  Self-contained on purpose: no network, no build step, no fonts to fetch. It
+  opens from a file:// URL on any machine, which is the only guarantee that
+  matters five minutes before a demo.
+-->
+<style>
+  /* Palette lifted from src/web/src/viz/tokens.ts so this reads as part of
+     the product rather than a separate artefact. */
+  :root{
+    --plane:#0a0f1c; --card:#121a2e; --raised:#18223a;
+    --ink:#ffffff; --ink-2:#c3c2b7; --ink-3:#8b93a7;
+    --accent:#3987e5; --accent-soft:#9ec5f4;
+    --crit:#d03b3b; --serious:#ec835a; --warn:#fab219; --good:#0ca30c;
+    --line:#223050;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--plane);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  body{min-height:100vh}
+
+  /* ---------- shell ---------- */
+  .shell{max-width:1180px;margin:0 auto;padding:28px 24px 120px}
+  header.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
+    border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:8px}
+  .brand{font-size:1.05rem;font-weight:650;letter-spacing:-0.02em}
+  .brand b{color:var(--accent)}
+  .tagline{color:var(--ink-3);font-size:.82rem;letter-spacing:.01em}
+  .spacer{flex:1}
+  .live{display:inline-flex;align-items:center;gap:7px;font-size:.72rem;color:var(--ink-3);
+    text-transform:uppercase;letter-spacing:.09em}
+  .live i{width:7px;height:7px;border-radius:50%;background:var(--good);display:block;
+    animation:pulse 2.1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+
+  /* ---------- act chrome ---------- */
+  .act{padding:52px 0 8px;border-bottom:1px solid var(--line)}
+  .act:last-of-type{border-bottom:0}
+  .act-no{font-family:var(--mono);font-size:.72rem;color:var(--accent);
+    text-transform:uppercase;letter-spacing:.14em;margin-bottom:10px}
+  .act h2{margin:0 0 10px;font-size:clamp(1.5rem,1.2rem+1.1vw,2.05rem);
+    letter-spacing:-0.025em;line-height:1.12}
+  .act .lede{margin:0 0 26px;color:var(--ink-2);max-width:68ch;line-height:1.62;font-size:.95rem}
+  .note{color:var(--ink-3);font-size:.8rem;line-height:1.6;max-width:72ch;margin-top:18px}
+  .note b{color:var(--ink-2);font-weight:600}
+
+  /* ---------- hero ---------- */
+  .hero{padding:64px 0 44px}
+  .hero h1{margin:0 0 18px;font-size:clamp(2.4rem,1.5rem+3.4vw,4.1rem);
+    letter-spacing:-0.038em;line-height:1.03;font-weight:680}
+  .hero h1 span{background:linear-gradient(94deg,var(--accent),var(--accent-soft));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{margin:0;max-width:62ch;color:var(--ink-2);font-size:1.04rem;line-height:1.66}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:12px;margin-top:38px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 15px}
+  .stat .n{font-family:var(--mono);font-size:1.62rem;font-weight:600;letter-spacing:-0.03em;
+    color:var(--accent-soft);line-height:1}
+  .stat .l{margin-top:7px;font-size:.74rem;color:var(--ink-3);line-height:1.42}
+
+  /* ---------- code panel ---------- */
+  .stage{display:grid;grid-template-columns:1.32fr .88fr;gap:20px;align-items:start}
+  @media(max-width:920px){.stage{grid-template-columns:1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .panel-bar{display:flex;align-items:center;gap:9px;padding:10px 14px;
+    border-bottom:1px solid var(--line);background:var(--raised)}
+  .dot{width:10px;height:10px;border-radius:50%;background:#2c3a5c}
+  .panel-name{font-family:var(--mono);font-size:.76rem;color:var(--ink-3);margin-left:4px}
+  .panel-tag{margin-left:auto;font-family:var(--mono);font-size:.68rem;color:var(--ink-3);
+    border:1px solid var(--line);border-radius:5px;padding:2px 7px}
+
+  .code{font-family:var(--mono);font-size:.795rem;line-height:1.78;padding:12px 0;margin:0;
+    counter-reset:none;overflow-x:auto}
+  .row{display:grid;grid-template-columns:46px 1fr;gap:0;padding:0 14px 0 0;
+    transition:background .32s ease, box-shadow .32s ease}
+  .row .ln{text-align:right;padding-right:14px;color:#4a5878;user-select:none;font-size:.74rem}
+  .row .src{white-space:pre;color:var(--ink-2)}
+  .row.on{background:rgba(57,135,229,.14);box-shadow:inset 3px 0 0 var(--accent)}
+  .row.on .ln{color:var(--accent-soft)}
+  .row.sink-on{background:rgba(208,59,59,.15);box-shadow:inset 3px 0 0 var(--crit)}
+  .row.sink-on .ln{color:#f0a3a3}
+  .row.safe-on{background:rgba(12,163,12,.13);box-shadow:inset 3px 0 0 var(--good)}
+  /* token colours, applied by a tiny highlighter below */
+  .k{color:#7fb0f0}.s{color:#b7d7a8}.c{color:#5b6a8c;font-style:italic}
+  .f{color:#e0c48a}.o{color:#e58fa0}
+  .taint{background:rgba(236,131,90,.26);border-radius:3px;padding:0 2px;
+    box-shadow:0 0 0 1px rgba(236,131,90,.4)}
+
+  /* ---------- flow rail ---------- */
+  .rail{display:flex;flex-direction:column;gap:0}
+  .step{display:grid;grid-template-columns:30px 1fr;gap:12px;opacity:.26;
+    transition:opacity .36s ease, transform .36s ease;transform:translateX(-5px)}
+  .step.on{opacity:1;transform:none}
+  .step .gut{display:flex;flex-direction:column;align-items:center}
+  .step .bead{width:13px;height:13px;border-radius:50%;background:var(--raised);
+    border:2px solid var(--line);margin-top:4px;transition:all .36s ease;flex:none}
+  .step.on .bead{background:var(--accent);border-color:var(--accent-soft);
+    box-shadow:0 0 0 5px rgba(57,135,229,.17)}
+  .step.on[data-kind="source"] .bead{background:var(--warn);border-color:#ffd977;
+    box-shadow:0 0 0 5px rgba(250,178,25,.17)}
+  .step.on[data-kind="sink"] .bead{background:var(--crit);border-color:#f0a3a3;
+    box-shadow:0 0 0 5px rgba(208,59,59,.2)}
+  .step .wire{width:2px;flex:1;background:var(--line);margin:4px 0;min-height:16px}
+  .step.on .wire{background:linear-gradient(var(--accent),var(--line))}
+  .step:last-child .wire{display:none}
+  .step .body{padding-bottom:16px}
+  .step .kind{font-family:var(--mono);font-size:.66rem;text-transform:uppercase;
+    letter-spacing:.11em;color:var(--ink-3)}
+  .step.on .kind{color:var(--accent-soft)}
+  .step.on[data-kind="source"] .kind{color:#ffd977}
+  .step.on[data-kind="sink"] .kind{color:#f0a3a3}
+  .step .sym{font-family:var(--mono);font-size:.84rem;color:var(--ink);margin-top:3px;
+    word-break:break-word}
+  .step .det{font-size:.76rem;color:var(--ink-3);margin-top:3px;line-height:1.5}
+  .step .at{font-family:var(--mono);font-size:.68rem;color:#4a5878;margin-top:3px}
+
+  /* ---------- controls ---------- */
+  .controls{position:sticky;bottom:0;margin-top:26px;display:flex;align-items:center;gap:10px;
+    background:rgba(10,15,28,.92);backdrop-filter:blur(9px);border:1px solid var(--line);
+    border-radius:11px;padding:10px 12px;z-index:20}
+  button{font:inherit;font-size:.8rem;color:var(--ink);background:var(--raised);
+    border:1px solid var(--line);border-radius:7px;padding:7px 13px;cursor:pointer;
+    transition:border-color .2s,background .2s}
+  button:hover{border-color:var(--accent);background:#1d2947}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button.primary{background:var(--accent);border-color:var(--accent);font-weight:600}
+  button.primary:hover{background:#2f78d4}
+  .progress{flex:1;height:4px;background:var(--line);border-radius:3px;overflow:hidden}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-soft));
+    border-radius:3px;transition:width .3s linear}
+  .counter{font-family:var(--mono);font-size:.74rem;color:var(--ink-3);min-width:54px;text-align:right}
+
+  /* ---------- verdict ---------- */
+  .verdict{margin-top:20px;border:1px solid var(--line);border-radius:11px;overflow:hidden;
+    background:var(--card)}
+  .verdict .vhead{padding:13px 16px;font-family:var(--mono);font-size:.8rem;
+    display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+  .verdict .vbody{padding:14px 16px;font-size:.84rem;color:var(--ink-2);line-height:1.62}
+  .verdict.fail .vhead{background:rgba(208,59,59,.14);color:#f0a3a3}
+  .verdict.pass .vhead{background:rgba(12,163,12,.13);color:#7fd67f}
+  .verdict.void .vhead{background:rgba(250,178,25,.14);color:#ffd977}
+  .badge{font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;
+    border:1px solid currentColor;border-radius:5px;padding:2px 7px;margin-left:auto}
+
+  /* ---------- compare ---------- */
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:920px){.compare{grid-template-columns:1fr}}
+
+  /* ---------- detectors ---------- */
+  .detectors{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .det{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:17px;
+    position:relative;overflow:hidden}
+  .det::after{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--accent)}
+  .det.sec::after{background:var(--warn)}
+  .det.dep::after{background:var(--serious)}
+  .det h4{margin:0 0 7px;font-size:.93rem;letter-spacing:-0.012em}
+  .det p{margin:0;font-size:.79rem;color:var(--ink-3);line-height:1.56}
+  .det .mono{font-family:var(--mono);font-size:.7rem;color:var(--ink-2);margin-top:10px;
+    display:block;word-break:break-all}
+
+  /* ---------- pipeline ---------- */
+  .pipe{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin-top:6px}
+  .pstage{flex:1 1 140px;min-width:140px;background:var(--card);border:1px solid var(--line);
+    padding:15px 14px;position:relative;opacity:.3;transition:opacity .4s ease,border-color .4s ease}
+  .pstage:first-child{border-radius:10px 0 0 10px}
+  .pstage:last-child{border-radius:0 10px 10px 0}
+  .pstage+.pstage{border-left:0}
+  .pstage.on{opacity:1;border-color:var(--accent)}
+  .pstage.on.stop{border-color:var(--crit)}
+  .pstage .pn{font-family:var(--mono);font-size:.64rem;color:var(--ink-3);
+    text-transform:uppercase;letter-spacing:.1em}
+  .pstage .pt{margin-top:7px;font-size:.86rem;font-weight:600;letter-spacing:-0.01em}
+  .pstage .pd{margin-top:5px;font-size:.74rem;color:var(--ink-3);line-height:1.5}
+  .pstage.on.stop .pt{color:#f0a3a3}
+  @media(max-width:760px){
+    .pstage,.pstage:first-child,.pstage:last-child{border-radius:10px;border-left:1px solid var(--line)}
+    .pstage+.pstage{margin-top:8px}
+  }
+
+  /* ---------- measured table ---------- */
+  table.m{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}
+  table.m th,table.m td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  table.m th{font-size:.7rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3);font-weight:600}
+  table.m td.n{font-family:var(--mono);color:var(--accent-soft);text-align:right}
+  table.m td.d{font-family:var(--mono);text-align:right;font-size:.8rem}
+  table.m tr:last-child td{border-bottom:0}
+  .up{color:#7fd67f}.flat{color:var(--ink-3)}
+
+  .foot{margin-top:56px;padding-top:22px;border-top:1px solid var(--line);
+    color:var(--ink-3);font-size:.78rem;line-height:1.66;max-width:76ch}
+  .kbd{font-family:var(--mono);font-size:.7rem;border:1px solid var(--line);border-radius:4px;
+    padding:1px 5px;color:var(--ink-2)}
+  @media(prefers-reduced-motion:reduce){
+    *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="top">
+    <div class="brand">Secure<b>Code</b></div>
+    <div class="tagline">static taint analysis · secret detection · dependency advisories</div>
+    <div class="spacer"></div>
+    <div class="live"><i></i> real output</div>
+  </header>
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <h1>It finds the flow,<br>not the <span>pattern</span>.</h1>
+    <p>
+      A grep for <code>cursor.execute</code> finds every database call in a codebase and
+      cannot tell you which one is dangerous. This scanner follows untrusted data from where
+      it enters to the exact argument position where it lands — and reports nothing when the
+      value is bound safely, even though the call looks identical.
+    </p>
+    <div class="stats">
+      <div class="stat"><div class="n" data-count="41">0</div><div class="l">sink rules across 12 CWE classes</div></div>
+      <div class="stat"><div class="n" data-count="478">0</div><div class="l">tests, all passing</div></div>
+      <div class="stat"><div class="n" data-count="39">0</div><div class="l">real CVEs measured against</div></div>
+      <div class="stat"><div class="n" data-count="0">0</div><div class="l">confirmed false positives on 38 real project files</div></div>
+      <div class="stat"><div class="n" data-count="3">0</div><div class="l">detectors feeding one exit code</div></div>
+    </div>
+  </section>
+
+  <!-- ============ ACT I ============ -->
+  <section class="act">
+    <div class="act-no">Act I — Parse</div>
+    <h2>Source becomes a tree, never a string</h2>
+    <p class="lede">
+      Python goes through the standard library's <code>ast</code>; JavaScript, TypeScript and TSX
+      go through tree-sitter, which tolerates errors and survives braces inside strings and
+      regexes. Nothing downstream ever sees raw text — which is why a reformat, a rename or a
+      comment cannot change a verdict.
+    </p>
+    <div class="detectors">
+      <div class="det">
+        <h4>Parse</h4>
+        <p>One tree per file. A file that will not parse is reported as <b>not analysed</b>, never as clean.</p>
+        <span class="mono">parse_ok = false → "not analysed"</span>
+      </div>
+      <div class="det">
+        <h4>Index</h4>
+        <p>Function summaries record which parameters reach a sink, so a flow can cross files.</p>
+        <span class="mono">param 0 of run_cmd → os.system arg 0</span>
+      </div>
+      <div class="det">
+        <h4>Interpret</h4>
+        <p>Abstract interpretation walks the tree. Taint is a union across branches; sanitisation is an intersection.</p>
+        <span class="mono">merge(a, b) = taint ∪, clean ∩</span>
+      </div>
+    </div>
+    <p class="note">
+      <b>Why the intersection matters.</b> If a value is sanitised on one branch of an
+      <code>if</code> and not the other, it is not sanitised. Taking the union of sanitisers
+      instead would silently clear the dangerous path.
+    </p>
+  </section>
+
+  <!-- ============ ACT II ============ -->
+  <section class="act" id="act-flow">
+    <div class="act-no">Act II — Propagate</div>
+    <h2>Six steps, from the query string to argument&nbsp;0</h2>
+    <p class="lede">
+      This is the actual flow the engine emitted for the demo endpoint — six steps, each with
+      the line the analyser attributed it to. Press play, or step through it.
+    </p>
+
+    <div class="stage">
+      <div class="panel">
+        <div class="panel-bar">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="panel-name">report_export.py</span>
+          <span class="panel-tag">vulnerable</span>
+        </div>
+        <div class="code" id="code"></div>
+      </div>
+
+      <div>
+        <div class="rail" id="rail"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="primary" id="play">▶ Play</button>
+      <button id="prev">←</button>
+      <button id="next">→</button>
+      <div class="progress"><i id="bar"></i></div>
+      <div class="counter" id="counter">0 / 6</div>
+    </div>
+
+    <div class="verdict fail" id="verdict" style="opacity:.35;transition:opacity .4s">
+      <div class="vhead">
+        <span>CWE-89 · py-sqli · critical</span>
+        <span class="badge">exit 1</span>
+      </div>
+      <div class="vbody">
+        <strong>SQL injection.</strong> Untrusted input must remain query data and must not
+        alter SQL structure. Confidence 1.00 — the source is resolved, no sanitiser was seen,
+        and the tainted value reaches <code>cursor.execute</code> at argument&nbsp;0.
+      </div>
+    </div>
+
+    <p class="note">
+      <b>One honest detail.</b> The two concatenation steps are attributed to line 33, while
+      the <code>+</code> characters are written on line 34. That is not a rounding error —
+      Python's AST places a multi-line binary operation at its first operand, and the engine
+      reports the node's own position rather than inventing a nicer one.
+    </p>
+  </section>
+
+  <!-- ============ ACT III ============ -->
+  <section class="act">
+    <div class="act-no">Act III — Discriminate</div>
+    <h2>The same call. One finding.</h2>
+    <p class="lede">
+      Both versions call <code>cursor.execute</code>. Both pass two arguments. The dangerous
+      function did not disappear in the fix — so a tool that keys on the function name reports
+      both, or neither. This one keys on <em>which argument</em> the untrusted value reaches.
+    </p>
+
+    <div class="compare">
+      <div class="panel">
+        <div class="panel-bar">
+          <span class="dot" style="background:var(--crit)"></span>
+          <span class="panel-name">vulnerable</span>
+          <span class="panel-tag" style="color:#f0a3a3;border-color:#5c2626">arg 0 tainted</span>
+        </div>
+        <div class="code">
+          <div class="row"><span class="ln">34</span><span class="src">    <span class="s">"WHERE department = '"</span> <span class="o">+</span> <span class="taint">department</span> <span class="o">+</span> <span class="s">"' AND period = ?"</span></span></div>
+          <div class="row sink-on"><span class="ln">36</span><span class="src">    cursor.<span class="f">execute</span>(<span class="taint">query</span>, (period,))</span></div>
+        </div>
+        <div class="vbody" style="padding:13px 16px;font-size:.8rem;color:var(--ink-3);line-height:1.6">
+          <code>department</code> is concatenated into the statement, so it can close the
+          string and add its own clauses. It arrives as <strong>argument 0</strong>.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-bar">
+          <span class="dot" style="background:var(--good)"></span>
+          <span class="panel-name">fixed</span>
+          <span class="panel-tag" style="color:#7fd67f;border-color:#1d5c1d">arg 1 is data</span>
+        </div>
+        <div class="code">
+          <div class="row"><span class="ln">32</span><span class="src">    <span class="s">"WHERE department = ? AND period = ?"</span></span></div>
+          <div class="row safe-on"><span class="ln">34</span><span class="src">    cursor.<span class="f">execute</span>(query, (<span class="taint">department</span>, period))</span></div>
+        </div>
+        <div class="vbody" style="padding:13px 16px;font-size:.8rem;color:var(--ink-3);line-height:1.6">
+          <code>department</code> is bound as a parameter. It still reaches the same function —
+          but at <strong>argument 1</strong>, which is data, not structure. No finding.
+        </div>
+      </div>
+    </div>
+
+    <p class="note">
+      <b>This is the whole thesis.</b> Sink rules name dangerous <em>argument indices</em>, not
+      dangerous function names. It is what separates a real fix from a cosmetic edit, and it is
+      why the scanner can be trusted not to cry wolf: measured at
+      <b>zero confirmed false positives</b> across 38 real project files.
+    </p>
+  </section>
+
+  <!-- ============ ACT IV ============ -->
+  <section class="act">
+    <div class="act-no">Act IV — Converge</div>
+    <h2>Three detectors, one exit code</h2>
+    <p class="lede">
+      Taint analysis is one signal. A committed credential has no data flow at all — it is a
+      lexical property. A vulnerable dependency is not in your code at all. All three now run
+      from one command and gate on one threshold.
+    </p>
+
+    <div class="detectors">
+      <div class="det">
+        <h4>Taint analysis</h4>
+        <p>Source → propagation → sink, with the argument index. 41 sink rules, 11 source rules, 12 sanitisers.</p>
+        <span class="mono">CWE-89 py-sqli · arg 0 · conf 1.00</span>
+      </div>
+      <div class="det sec">
+        <h4>Secret detection</h4>
+        <p>Credential literals from the same parse tree: known provider shapes, credential-ish names, and entropy.</p>
+        <span class="mono">CWE-798 secret-known-shape · AWS key id</span>
+      </div>
+      <div class="det dep">
+        <h4>Dependency advisories</h4>
+        <p>Pinned versions checked against OSV. The strongest claim of the three: this exact version, this exact advisory.</p>
+        <span class="mono">Django 2.0.0 · GHSA-337x-4q8g-prc5</span>
+      </div>
+    </div>
+
+    <div class="verdict void" style="margin-top:18px">
+      <div class="vhead"><span>gate VOID — no parser for 1 file(s)</span><span class="badge">exit 2</span></div>
+      <div class="vbody">
+        The exit code has one meaning. <strong>0</strong> nothing at or above the threshold ·
+        <strong>1</strong> something is · <strong>2</strong> the scan could not be performed.
+        With the JavaScript parser missing, this tool once printed
+        <em>“nothing at or above low — passing”</em> over a repository full of vulnerable
+        JavaScript. It now refuses to return a verdict it did not earn — and a missing parser
+        is told apart from a syntax error, because only one of those is our fault.
+      </div>
+    </div>
+
+    <p class="note">
+      <b>And the same rule for dependencies.</b> If the advisory database cannot be reached the
+      report says <code>NOT CHECKED</code>, never an empty-and-therefore-clean result. “No
+      vulnerable dependencies” and “could not ask” are different claims, and only one of them
+      is good news.
+    </p>
+  </section>
+
+  <!-- ============ ACT V ============ -->
+  <section class="act" id="act-pipe">
+    <div class="act-no">Act V — Gate</div>
+    <h2>Where it sits in a push</h2>
+    <p class="lede">
+      The same binary runs on a laptop and in CI, with the same exit codes. Nothing in the
+      engine path needs a network or an API key.
+    </p>
+
+    <div class="pipe" id="pipe">
+      <div class="pstage" data-i="0">
+        <div class="pn">01</div><div class="pt">git push</div>
+        <div class="pd">The developer pushes a feature branch.</div>
+      </div>
+      <div class="pstage" data-i="1">
+        <div class="pn">02</div><div class="pt">pre-push hook</div>
+        <div class="pd">Scans only the commits being pushed, against the remote head.</div>
+      </div>
+      <div class="pstage stop" data-i="2">
+        <div class="pn">03</div><div class="pt">refused</div>
+        <div class="pd">Exit 1 with the full six-step trace. The push never leaves the machine.</div>
+      </div>
+      <div class="pstage" data-i="3">
+        <div class="pn">04</div><div class="pt">fix &amp; push</div>
+        <div class="pd">Bind the parameter. Same function, different argument. Exit 0.</div>
+      </div>
+      <div class="pstage" data-i="4">
+        <div class="pn">05</div><div class="pt">GitHub Actions</div>
+        <div class="pd">Re-scans with <code>--diff-base</code>, comments on the PR in place.</div>
+      </div>
+      <div class="pstage" data-i="5">
+        <div class="pn">06</div><div class="pt">Security tab</div>
+        <div class="pd">SARIF with <code>codeFlows</code>, so the source→sink path renders natively.</div>
+      </div>
+    </div>
+
+    <p class="note">
+      <b>Baselines survive refactors.</b> An accepted finding is matched on a position-free
+      <code>stable_key</code> — rule, sink callee, argument index, enclosing function, source
+      symbol — and deliberately never on file or line. Move the function, reformat the file,
+      and the suppression still applies; change which argument the taint reaches, and it does not.
+    </p>
+  </section>
+
+  <!-- ============ ACT VI ============ -->
+  <section class="act">
+    <div class="act-no">Act VI — Measured</div>
+    <h2>What it actually finds, including what it misses</h2>
+    <p class="lede">
+      Recall was measured against 39 real CVEs with their official fix commits. A hit means a
+      finding landed in a file the fix changed. These are the numbers before and after the
+      catalogue was grown from 29 sink rules to 41.
+    </p>
+
+    <table class="m">
+      <thead><tr><th>Measure</th><th style="text-align:right">Before</th><th style="text-align:right">After</th><th style="text-align:right">Δ</th></tr></thead>
+      <tbody>
+        <tr><td>Finding in a changed file</td><td class="n">33.3%</td><td class="n">35.9%</td><td class="d up">+2.6</td></tr>
+        <tr><td>CWE matches the advisory</td><td class="n">15.4%</td><td class="n">17.9%</td><td class="d up">+2.5</td></tr>
+        <tr><td>Confirmed — would fail a build</td><td class="n">10.3%</td><td class="n">12.8%</td><td class="d up">+2.5</td></tr>
+        <tr><td>Path traversal (CWE-22), 9 cases</td><td class="n">55.6%</td><td class="n">66.7%</td><td class="d up">+11.1</td></tr>
+        <tr><td>Cross-site scripting (CWE-79), 14 cases</td><td class="n">28.6%</td><td class="n">28.6%</td><td class="d flat">0.0</td></tr>
+      </tbody>
+    </table>
+
+    <p class="note">
+      <b>The last row is the interesting one.</b> jQuery, Angular and Django rules were added
+      specifically for XSS — the largest class in the corpus — and moved it by nothing at all.
+      Those CVEs live inside framework rendering paths, where there is no named sink to add.
+      Two other things were measured and ruled out on the same evidence: whole-program analysis
+      found <b>zero</b> extra findings at 1.9× the runtime, and a sample of the misses turned
+      out to be weak-validator bugs, which have no source-to-sink flow for any taint engine to
+      follow. The catalogue was a ceiling worth about two and a half points. The one underneath
+      it is harder, and saying so is more useful than a bigger number.
+    </p>
+  </section>
+
+  <div class="foot">
+    Every figure, flow step and line number on this page was produced by running the tool —
+    the six steps in Act II are the engine's own output for
+    <code>demo/scenario/report_export.vulnerable.py.txt</code>. Imported sink rules are
+    credited in <code>NOTICE</code>; run <code>securecode rules</code> to see each rule's
+    provenance. Keyboard: <span class="kbd">←</span> <span class="kbd">→</span> to step,
+    <span class="kbd">space</span> to play or pause.
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------
+   The code shown in Act II, with the real line numbers from the file.
+   Kept as data so the highlighter and the flow rail agree about which
+   line is which -- the one thing that would make this misleading is a
+   step pointing at the wrong line.
+------------------------------------------------------------------ */
+const LINES = [
+  [21, '@export_bp.route("/reports/export")',                                    'deco'],
+  [22, 'def export_report():',                                                   'def'],
+  [23, '    """Export one department\u2019s rows as CSV."""',                    'doc'],
+  [24, '    department = request.args.get("department", "sales")',               'src'],
+  [25, '    period = request.args.get("period", "2026-Q4")',                     'src'],
+  [26, '',                                                                       ''],
+  [27, '    connection = _connect()',                                            'src'],
+  [28, '    cursor = connection.cursor()',                                       'src'],
+  [29, '',                                                                       ''],
+  [30, '    # The bug: `department` arrives from the query string and is',       'cm'],
+  [31, '    # pasted straight into the statement.',                              'cm'],
+  [32, '    query = (',                                                          'src'],
+  [33, '        "SELECT employee, hours, revenue FROM timesheets "',             'src'],
+  [34, '        "WHERE department = \'" + department + "\' AND period = ?"',      'src'],
+  [35, '    )',                                                                  'src'],
+  [36, '    cursor.execute(query, (period,))',                                   'src'],
+];
+
+/* The engine's six steps, verbatim from the JSON report. */
+const STEPS = [
+  {kind:'source', symbol:'flask.request.args.get', detail:'Flask/Werkzeug request data', line:24},
+  {kind:'assign', symbol:'department',             detail:'assignment',                  line:24},
+  {kind:'concat', symbol:'add',                    detail:'binary operation',            line:33},
+  {kind:'concat', symbol:'add',                    detail:'binary operation',            line:33},
+  {kind:'assign', symbol:'query',                  detail:'assignment',                  line:32},
+  {kind:'sink',   symbol:'cursor.execute',         detail:'argument 0 of cursor.execute', line:36},
+];
+
+/* Tiny, deliberately dumb highlighter. It only has to make Python look
+   like Python; anything cleverer risks mis-colouring the one line the
+   whole page is about. */
+const KEYWORDS = /\b(def|return|import|from|if|else|elif|for|in|with|as|not|and|or|None|True|False)\b/g;
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function highlight(text, kind){
+  let out = esc(text);
+  if (kind === 'cm' || kind === 'doc') return '<span class="c">' + out + '</span>';
+  out = out.replace(/("(?:[^"\\]|\\.)*")/g, '<span class="s">$1</span>');
+  out = out.replace(KEYWORDS, '<span class="k">$1</span>');
+  out = out.replace(/\b(execute|get|cursor|_connect)\b(?=\()/g, '<span class="f">$1</span>');
+  out = out.replace(/(\s)(\+)(\s)/g, '$1<span class="o">$2</span>$3');
+  // The tainted identifier. The lookaround skips the one inside the string
+  // literal on line 24 -- `request.args.get("department", ...)` names the
+  // query parameter, it is not the tainted variable, and marking it would
+  // claim the analyser tracks something it does not.
+  out = out.replace(/(?<!["\w])department\b(?!["\w])/g, '<span class="taint">department</span>');
+  return out;
+}
+
+/* ---------------- build the code panel ---------------- */
+const codeEl = document.getElementById('code');
+codeEl.innerHTML = LINES.map(([n, text, kind]) =>
+  '<div class="row" data-line="' + n + '">' +
+    '<span class="ln">' + n + '</span>' +
+    '<span class="src">' + (text ? highlight(text, kind) : '&nbsp;') + '</span>' +
+  '</div>'
+).join('');
+
+/* ---------------- build the flow rail ---------------- */
+const railEl = document.getElementById('rail');
+railEl.innerHTML = STEPS.map((s, i) =>
+  '<div class="step" data-kind="' + s.kind + '" data-i="' + i + '">' +
+    '<div class="gut"><span class="bead"></span><span class="wire"></span></div>' +
+    '<div class="body">' +
+      '<div class="kind">' + s.kind + '</div>' +
+      '<div class="sym">' + esc(s.symbol) + '</div>' +
+      '<div class="det">' + esc(s.detail) + '</div>' +
+      '<div class="at">report_export.py:' + s.line + '</div>' +
+    '</div>' +
+  '</div>'
+).join('');
+
+/* ---------------- the walkthrough ---------------- */
+const rows     = [...codeEl.querySelectorAll('.row')];
+const stepEls  = [...railEl.querySelectorAll('.step')];
+const barEl    = document.getElementById('bar');
+const counter  = document.getElementById('counter');
+const verdict  = document.getElementById('verdict');
+const playBtn  = document.getElementById('play');
+
+let at = -1;        // -1 = nothing shown yet
+let timer = null;
+
+function paint(){
+  rows.forEach(r => r.classList.remove('on','sink-on'));
+  stepEls.forEach((el,i) => el.classList.toggle('on', i <= at));
+
+  if (at >= 0){
+    const step = STEPS[at];
+    const row  = rows.find(r => +r.dataset.line === step.line);
+    if (row) row.classList.add(step.kind === 'sink' ? 'sink-on' : 'on');
+    // Line 34 holds the characters the concatenation is written with, even
+    // though the AST attributes the node to 33. Light both so the viewer is
+    // not left hunting for a `+` on the highlighted line.
+    if (step.kind === 'concat'){
+      const also = rows.find(r => +r.dataset.line === 34);
+      if (also) also.classList.add('on');
+    }
+  }
+
+  const done = at + 1;
+  barEl.style.width = (done / STEPS.length * 100) + '%';
+  counter.textContent = done + ' / ' + STEPS.length;
+  verdict.style.opacity = (done === STEPS.length) ? '1' : '.35';
+}
+
+function go(n){
+  at = Math.max(-1, Math.min(STEPS.length - 1, n));
+  paint();
+}
+
+function stop(){
+  if (timer){ clearInterval(timer); timer = null; }
+  playBtn.textContent = '\u25B6 Play';
+}
+
+function play(){
+  if (timer){ stop(); return; }
+  if (at >= STEPS.length - 1) at = -1;   // replay from the top
+  playBtn.textContent = '\u2759\u2759 Pause';
+  timer = setInterval(() => {
+    if (at >= STEPS.length - 1){ stop(); return; }
+    go(at + 1);
+  }, 1150);
+  go(at + 1);
+}
+
+playBtn.addEventListener('click', play);
+document.getElementById('next').addEventListener('click', () => { stop(); go(at + 1); });
+document.getElementById('prev').addEventListener('click', () => { stop(); go(at - 1); });
+stepEls.forEach(el => el.addEventListener('click', () => { stop(); go(+el.dataset.i); }));
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight'){ stop(); go(at + 1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft'){ stop(); go(at - 1); e.preventDefault(); }
+  else if (e.code === 'Space'){ play(); e.preventDefault(); }
+});
+
+paint();
+
+/* ---------------- count-up stats ---------------- */
+function countUp(el){
+  const target = +el.dataset.count;
+  if (target === 0){ el.textContent = '0'; return; }
+  const started = performance.now();
+  const dur = 900;
+  (function tick(now){
+    const t = Math.min(1, (now - started) / dur);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = Math.round(target * eased).toString();
+    if (t < 1) requestAnimationFrame(tick);
+  })(started);
+}
+
+/* ---------------- reveal on scroll ---------------- */
+const seen = new WeakSet();
+const io = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (!entry.isIntersecting || seen.has(entry.target)) return;
+    seen.add(entry.target);
+    const el = entry.target;
+
+    if (el.classList.contains('stat')) countUp(el.querySelector('.n'));
+
+    // The pipeline lights up stage by stage, pausing on the refusal.
+    if (el.id === 'act-pipe'){
+      [...el.querySelectorAll('.pstage')].forEach((st, i) => {
+        setTimeout(() => st.classList.add('on'), 260 * i);
+      });
+    }
+
+    // Act II starts itself once it is actually on screen.
+    if (el.id === 'act-flow' && at === -1) setTimeout(play, 420);
+  });
+}, {threshold: 0.35});
+
+document.querySelectorAll('.stat, #act-pipe, #act-flow').forEach(el => io.observe(el));
+</script>
+</body>
+</html>
