@@ -77,7 +77,14 @@ def parse_argument_indices(access: str) -> tuple[int, ...]:
     return tuple(sorted(set(found)))
 
 
-def rows_from(path: str) -> list[list]:
+def rows_from(path: str):
+    """Every sink row in one model file, paired with its language.
+
+    An unreadable or malformed file yields nothing rather than raising.
+    This walks a third-party checkout of several thousand files, and one
+    bad file must not end the import -- the printed counts at the end are
+    what says how much was actually read.
+    """
     try:
         with open(path, "r", encoding="utf-8") as handle:
             doc = json.load(handle)
@@ -104,6 +111,12 @@ def rows_from(path: str) -> list[list]:
 
 
 def convert(rows) -> tuple[dict, dict]:
+    """Turn MaD rows into this scanner's sink rules, grouped by language.
+
+    Returns the rules and a count of what was dropped and why. The second
+    half matters as much as the first: an import that silently discards
+    two thirds of its input looks identical to one that worked.
+    """
     rules: dict[tuple, dict] = {}
     stats = {"rows": 0, "unknown_kind": 0, "no_member": 0, "no_argument": 0,
              "ambiguous": 0, "emitted_members": 0}
@@ -119,6 +132,8 @@ def convert(rows) -> tuple[dict, dict]:
             stats["unknown_kind"] += 1
             continue
 
+        # Member[a,b,c] packs several method names into one row, so a
+        # single MaD row can become several patterns here.
         members: list[str] = []
         for group in MEMBER.findall(access):
             members.extend(m.strip() for m in group.split(","))
@@ -133,6 +148,9 @@ def convert(rows) -> tuple[dict, dict]:
             stats["no_argument"] += 1
             continue
 
+        # One rule per (language, sink kind) with the member names merged
+        # into its pattern list, rather than one rule per row. Hundreds of
+        # near-identical rules would make `securecode rules` unreadable.
         cwe, category, severity, title, invariant = spec
         rule_id = f"mad-{kind.replace('.', '-')}"
         bucket = rules.setdefault((language, rule_id), {
@@ -164,12 +182,20 @@ def convert(rows) -> tuple[dict, dict]:
 
 
 def main(argv=None) -> int:
+    """Read a CodeQL checkout, write one JSON catalogue file.
+
+    Deliberately a separate script rather than something the scanner runs:
+    the import is a decision a person makes once and reviews in a diff,
+    not a step that reaches out to a third-party tree at scan time.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codeql", required=True, help="path to a github/codeql checkout")
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
 
     pattern = os.path.join(args.codeql, "**", "*.model.json")
+    # Recursive: model files live beside the framework libraries that use
+    # them (python/ql/lib/semmle/.../Django.model.json), not only in ext/.
     rows: list[list] = []
     files = 0
     for path in glob.glob(pattern, recursive=True):

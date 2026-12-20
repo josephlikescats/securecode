@@ -36,11 +36,18 @@ from typing import Iterable
 from src.analysis.ir import Severity
 from src.analysis.rules import RECEIVER, SinkRule
 
+# Resolved from this module's own location rather than the working
+# directory, so `securecode scan` finds the catalogue when run from any
+# directory on any machine -- which is the normal case for a CLI.
 DATA_DIR = os.path.join(os.path.dirname(__file__), "rules_data")
 
 #: Files loaded, in order. Missing files are an error, not a default.
 DATA_FILES = ("authored_sinks.json", "codeql_mad_sinks.json")
 
+# The severity vocabulary a data file may use. Spelled out rather than
+# derived from the Severity enum: a data file is a stable interface, and
+# renaming an enum member should break this loudly here, not silently
+# change how an imported rule gates.
 _SEVERITIES = {
     "critical": Severity.CRITICAL,
     "high": Severity.HIGH,
@@ -48,6 +55,9 @@ _SEVERITIES = {
     "low": Severity.LOW,
 }
 
+# Fields every rule must carry. Absent ones are an error rather than a
+# default, because a rule missing its CWE or its argument indices would
+# load, match, and then report something meaningless.
 REQUIRED = ("id", "patterns", "arg_indices", "cwe", "category", "severity",
             "title", "invariant")
 
@@ -64,6 +74,8 @@ def _rule_from(raw: dict, origin: str) -> SinkRule:
             f"{', '.join(missing)}"
         )
 
+    # Severity decides whether a rule gates at a given --fail-on, so an
+    # unrecognised word must not quietly become the lowest band.
     severity = _SEVERITIES.get(str(raw["severity"]).lower())
     if severity is None:
         raise RuleDataError(
@@ -75,6 +87,10 @@ def _rule_from(raw: dict, origin: str) -> SinkRule:
     if not patterns:
         raise RuleDataError(f"{origin}: rule {raw['id']!r} has no patterns")
 
+    # RECEIVER (-1) means the taint is the object the method was called on
+    # rather than a positional argument -- an archive opened from untrusted
+    # bytes is dangerous however constant extractall's arguments are. It is
+    # passed through unchanged so a data file can express that case.
     indices = tuple(
         RECEIVER if int(i) == RECEIVER else int(i) for i in raw["arg_indices"]
     )
@@ -105,6 +121,8 @@ def load_sinks(files: Iterable[str] = DATA_FILES) -> dict[str, list[SinkRule]]:
     means a typo that would otherwise drop the rules in silence.
     """
     out: dict[str, list[SinkRule]] = {}
+    # Rule id -> the language that first claimed it, so a genuine
+    # duplicate can be told from one id covering two languages.
     seen: dict[str, str] = {}
 
     for name in files:
@@ -112,11 +130,17 @@ def load_sinks(files: Iterable[str] = DATA_FILES) -> dict[str, list[SinkRule]]:
         try:
             with open(path, "r", encoding="utf-8") as handle:
                 doc = json.load(handle)
+        # Each failure is re-raised as RuleDataError with the file named.
+        # A bare FileNotFoundError or JSONDecodeError from deep inside a
+        # scan says nothing about which catalogue file is wrong.
         except FileNotFoundError as exc:
             raise RuleDataError(f"rule data file missing: {path}") from exc
         except json.JSONDecodeError as exc:
             raise RuleDataError(f"{name}: not valid JSON -- {exc}") from exc
 
+        # One object keyed by language, matching rules.RULESETS. Both data
+        # files share the shape so the importer's output and the authored
+        # file load through the same path.
         by_language = doc.get("sinks_by_language")
         if not isinstance(by_language, dict):
             raise RuleDataError(f"{name}: no 'sinks_by_language' object")
@@ -124,8 +148,12 @@ def load_sinks(files: Iterable[str] = DATA_FILES) -> dict[str, list[SinkRule]]:
         for language, raw_rules in by_language.items():
             for raw in raw_rules:
                 rule = _rule_from(raw, name)
+                # The same id covering two languages is normal -- a rule for
+                # a cross-language sink is written once per ruleset. The
+                # same id twice in one language is a copy-paste mistake that
+                # would silently shadow one of them.
                 if rule.id in seen and seen[rule.id] != language:
-                    pass  # the same id may legitimately cover two languages
+                    pass
                 elif rule.id in seen:
                     raise RuleDataError(
                         f"{name}: duplicate rule id {rule.id!r} "
