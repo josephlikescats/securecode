@@ -145,6 +145,12 @@ class Finding:
         return out
 
 
+#: Severity ranking for dependency advisories. "unknown" is deliberately
+#: absent: an advisory with no determinable severity is not silently treated
+#: as low.
+_DEPENDENCY_SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
+
+
 @dataclass
 class ScanReport:
     """Everything one invocation produced, including what it could not do."""
@@ -185,6 +191,88 @@ class ScanReport:
     #: pass is buying.
     cross_file_findings: int = 0
     modules_indexed: int = 0
+    #: Known-vulnerable dependencies, when a manifest was found and checked.
+    #: A dict rather than the checker's dataclass so that the report module
+    #: stays free of a dependency on the checker (and on httpx).
+    #:
+    #: ``status`` is the field that must never be ignored: ``unavailable``
+    #: means the advisory database could not be reached, so an empty
+    #: vulnerability list says nothing was *known*, not that nothing was
+    #: found. That distinction is the same one the parser check enforces.
+    dependencies: Optional[dict] = None
+
+    def vulnerable_dependencies(self) -> list[dict]:
+        """Advisories affecting a pinned dependency, or an empty list.
+
+        Separate from :attr:`findings` on purpose. A dependency advisory is
+        not a flow in this repository's code -- it has no source, no sink and
+        no line to open -- so folding it into the taint findings would break
+        every consumer that assumes those fields exist.
+        """
+        if not self.dependencies:
+            return []
+        return list(self.dependencies.get("vulnerabilities") or [])
+
+    def gating_dependencies(self, threshold: str) -> list[dict]:
+        """Dependency advisories at or above `threshold`.
+
+        Lives here, beside :meth:`gating`, so the gate and the renderer
+        cannot disagree about why a build failed.
+
+        An advisory whose severity could not be determined gates only at
+        `low`, the setting that means "tell me everything". Ranking unknown
+        as critical would let a missing CVSS vector fail builds; ranking it
+        as nothing would hide real advisories.
+        """
+        wanted = _DEPENDENCY_SEVERITY_RANK.get(threshold, 1)
+        gating: list[dict] = []
+        for vuln in self.vulnerable_dependencies():
+            rank = _DEPENDENCY_SEVERITY_RANK.get(
+                str(vuln.get("severity", "unknown")).lower()
+            )
+            if rank is None:
+                if wanted <= 1:
+                    gating.append(vuln)
+                continue
+            if rank >= wanted:
+                gating.append(vuln)
+        return gating
+
+    def dependency_check_failed(self) -> bool:
+        """True when a manifest was found but could not be checked.
+
+        Reported rather than passed over: "no vulnerable dependencies" and
+        "could not ask" are different claims, and only one of them is good
+        news.
+        """
+        if not self.dependencies:
+            return False
+        return self.dependencies.get("status") == "unavailable"
+
+    def unavailable_parsers(self) -> list[str]:
+        """Files skipped because no parser for their language was installed.
+
+        This is deliberately narrower than ``files_with_errors``, which also
+        holds genuine syntax errors. The two are different kinds of problem
+        and only one of them is ours:
+
+        * a malformed source file is the scanned project's defect -- the rest
+          of the scan is still a real scan, and the file is reported as not
+          analysed;
+        * a missing parser means that for one whole language nothing was
+          examined at all. "No findings" then describes our installation,
+          not the code.
+
+        Design rule 2 says a scan that could not be performed must never
+        look like a scan that passed. Without this distinction it did: with
+        the JS parser absent, a repository of vulnerable JavaScript printed
+        its parse errors and still exited 0.
+        """
+        return [
+            path
+            for path, error in self.files_with_errors
+            if "parser unavailable" in error
+        ]
 
     def gating(self, threshold: str) -> list[Finding]:
         """The findings that decide the exit code, in one place.
@@ -257,6 +345,7 @@ class ScanReport:
             },
             "counts": self.counts(),
             "llm": self.llm,
+            "dependencies": self.dependencies,
             "warnings": self.warnings,
             "findings": [f.to_dict() for f in self.findings],
         }

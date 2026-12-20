@@ -12,8 +12,9 @@ import os
 import time
 from typing import Iterable, Optional
 
-from src.analysis.engine import scan_file
+from src.analysis.engine import language_for, scan_file
 from src.analysis.program import scan_program
+from src.analysis.secrets import scan_secrets
 from src.report.model import Finding, ScanReport
 
 
@@ -44,6 +45,7 @@ def run_scan(
     command_line: str = "",
     tool_version: str = "0.1.0",
     whole_program: bool = True,
+    detect_secrets: bool = True,
 ) -> ScanReport:
     started = time.monotonic()
     report = ScanReport(
@@ -96,6 +98,39 @@ def run_scan(
                     ),
                 )
             )
+
+    # Hardcoded credentials, from the same parse tree.
+    #
+    # This ran only in the web API for a long time, which meant `securecode
+    # scan` -- the pre-push hook, the GitHub Action, the thing that actually
+    # gates a merge -- never looked for a committed key. The detector itself
+    # was written and tested throughout; it was simply not connected to the
+    # command that blocks a push.
+    #
+    # scan_secrets returns TaintFinding, so a secret travels the same report
+    # pipeline, baseline and exit code as a taint finding and needs no
+    # special case anywhere downstream.
+    if detect_secrets:
+        for relative, absolute in sorted(by_relative.items()):
+            language = language_for(relative)
+            if language is None:
+                continue
+            try:
+                with open(absolute, "r", encoding="utf-8", errors="replace") as handle:
+                    source = handle.read()
+            except OSError:
+                continue
+            for secret in scan_secrets(source, relative, language):
+                if not secret.is_reported:
+                    report.suppressed += 1
+                    continue
+                report.findings.append(
+                    Finding(
+                        taint=secret,
+                        file=relative,
+                        snippet=_snippet(absolute, secret.sink.line),
+                    )
+                )
 
     report.duration_seconds = time.monotonic() - started
     return report

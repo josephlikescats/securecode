@@ -126,3 +126,39 @@ def test_syntax_error_yields_no_crash():
 
 def test_unsupported_language_yields_nothing():
     assert scan_secrets('KEY = "AKIAIOSFODNN7EXAMPLE"', "t.rb", "ruby") == []
+
+
+# -- a label is not a credential ----------------------------------------
+#
+# Found by scanning this project with its own scanner. `src/analysis/engine.py`
+# maps category names with `"secrets": "sensitive_data"`. The key matches the
+# credential-name pattern, the value is long enough and matches no
+# placeholder, so it was reported as a hardcoded credential -- a false
+# positive in the scanner's own source, and the kind that costs a tool its
+# credibility fastest.
+
+import pytest
+
+from src.analysis.secrets import _classify
+
+
+@pytest.mark.parametrize("value", [
+    "sensitive_data",      # the actual false positive
+    "my_default_value",
+    "not_configured",
+    "use-the-env-var",
+])
+def test_an_identifier_like_value_is_not_a_credential(value):
+    assert _classify("secret_key", value) is None
+
+
+@pytest.mark.parametrize("name,value", [
+    ("api_key", "AKIAIOSFODNN7EXAMPLE"),              # known provider shape
+    ("password", "correcthorsebatterystaple"),        # single-word passphrase
+    ("password", "Tr0ub4dor&3"),                      # mixed case + digits
+    ("api_key", "sk-proj-abc123XYZ789defghijk"),      # provider-ish token
+])
+def test_a_real_credential_is_still_detected(name, value):
+    # The identifier filter must not be so broad that it swallows these. A
+    # passphrase with no separator is the boundary case it was tuned around.
+    assert _classify(name, value) is not None

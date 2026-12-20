@@ -228,6 +228,49 @@ def render(report: ScanReport, threshold: str = "high") -> str:
             + (f"  ${spent:.4f}" if spent is not None else "")
         )
 
+    # Dependency advisories, printed before the parse errors so the two
+    # kinds of "what else do you know" sit together above the gate line.
+    if report.dependencies:
+        deps = report.dependencies
+        status = deps.get("status", "ok")
+        checked = deps.get("checked", 0)
+        vulns = report.vulnerable_dependencies()
+        where = ", ".join(deps.get("manifests") or []) or "no manifest"
+        if status == "unavailable":
+            # The important case. An empty list here means nothing is KNOWN,
+            # which must never read like nothing was found.
+            out.append(
+                f"deps        NOT CHECKED -- advisory database unreachable "
+                f"({where})"
+            )
+            detail = deps.get("detail")
+            if detail:
+                out.append(f"              {detail}")
+        else:
+            label = "degraded" if status == "degraded" else "checked"
+            out.append(
+                f"deps        {len(vulns)} advisory(ies) across {checked} "
+                f"pinned dependency(ies) {label} ({where})"
+            )
+            for vuln in vulns[:10]:
+                fixed = vuln.get("fixed_version")
+                fix = f" -- fixed in {fixed}" if fixed else " -- no fix listed"
+                out.append(
+                    f"              [{str(vuln.get('severity', '?')).upper()}] "
+                    f"{vuln.get('package')} {vuln.get('version')} "
+                    f"{vuln.get('id')}{fix}"
+                )
+            if len(vulns) > 10:
+                out.append(f"              ... and {len(vulns) - 10} more")
+            for item in (deps.get("skipped") or [])[:5]:
+                # The checker reports these as {"dependency": ..., "reason": ...}
+                if isinstance(item, dict):
+                    name = item.get("dependency")
+                    why = item.get("reason")
+                else:  # a plain pair, as the CLI merge may produce
+                    name, why = item[0], item[1]
+                out.append(f"              not checked: {name} ({why})")
+
     if report.files_with_errors:
         out.append(f"errors      {len(report.files_with_errors)} files not analysed")
         for path, error in report.files_with_errors[:10]:
@@ -238,11 +281,26 @@ def render(report: ScanReport, threshold: str = "high") -> str:
     for warning in report.warnings:
         out.append(f"warning     {warning}")
 
-    gating = report.gating(threshold)
-    if gating:
+    # A missing parser makes the whole verdict void, so it is said here
+    # rather than letting the reader see "passing" next to an exit code of 2.
+    missing = report.unavailable_parsers()
+    if missing:
         out.append(
-            f"gate        {len(gating)} finding(s) at or above {threshold} -- "
-            f"failing"
+            f"gate        VOID -- no parser for {len(missing)} file(s); "
+            f"that language was not analysed"
+        )
+        return "\n".join(out) + "\n"
+
+    gating = report.gating(threshold)
+    gating_deps = report.gating_dependencies(threshold)
+    if gating or gating_deps:
+        parts = []
+        if gating:
+            parts.append(f"{len(gating)} finding(s)")
+        if gating_deps:
+            parts.append(f"{len(gating_deps)} dependency advisory(ies)")
+        out.append(
+            f"gate        {' and '.join(parts)} at or above {threshold} -- failing"
         )
     else:
         qualifier = (

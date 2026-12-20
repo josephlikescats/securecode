@@ -104,6 +104,23 @@ def build_parser() -> argparse.ArgumentParser:
              "entry is covering more than one finding",
     )
     scan.add_argument(
+        "--no-secrets", action="store_true",
+        help=(
+            "skip hardcoded-credential detection. On by default: it reads "
+            "the same parse tree, needs no network, and a committed key is "
+            "exactly what a pre-push gate exists to stop."
+        ),
+    )
+    scan.add_argument(
+        "--no-dependencies", action="store_true",
+        help=(
+            "skip the dependency advisory check. On by default when a "
+            "requirements.txt or package.json is in scope. Needs network: if "
+            "the database cannot be reached the run says so rather than "
+            "reporting a clean result."
+        ),
+    )
+    scan.add_argument(
         "--no-whole-program", action="store_true",
         help=(
             "analyse each file on its own. Faster, and the only mode that "
@@ -249,7 +266,27 @@ def cmd_scan(args: argparse.Namespace) -> int:
         command_line=command_line,
         tool_version=VERSION,
         whole_program=not args.no_whole_program,
+        detect_secrets=not args.no_secrets,
     )
+
+    # Dependency advisories.
+    #
+    # Like secret detection, this existed and was tested but was wired only
+    # into the web API, so the command that gates a merge never checked
+    # whether the project depends on a package with a published CVE. In
+    # practice that class finds more real problems than taint analysis does,
+    # at far higher precision, because the finding is "this exact version has
+    # this exact advisory" rather than an inference about a data path.
+    if not args.no_dependencies:
+        manifests = _find_manifests(root, files)
+        if manifests:
+            report.dependencies = _check_dependencies(manifests, verbose)
+            if report.dependency_check_failed():
+                report.warnings.append(
+                    "dependency advisories could not be fetched "
+                    f"({report.dependencies.get('detail', 'no detail')}); "
+                    "no dependency result is known for this run"
+                )
 
     if args.mode != "engine" or args.repair:
         # Imported here so that the engine path never pays for the model
@@ -341,17 +378,153 @@ def cmd_scan(args: argparse.Namespace) -> int:
     #     that is not baselined and not an unconfirmed-source finding.
     # EXIT_ERROR (2) is returned earlier and is deliberately distinct from 0:
     # "the scan could not run" must never be mistaken for "the code is clean".
+    # An absent parser is an infrastructure failure, not a result. It is
+    # checked before --exit-zero for the same reason a bad baseline is: those
+    # exits mean "could not inspect", and --exit-zero only ever promised to
+    # ignore what a *completed* scan found. Suppressing this one would let a
+    # pipeline with a broken install report success forever.
+    missing = report.unavailable_parsers()
+    if missing:
+        sys.stderr.write(
+            f"securecode: no parser available for {len(missing)} file(s); "
+            f"that language was not analysed at all -- refusing to report a "
+            f"result. First: {missing[0]}\n"
+            f"securecode: install the parsers with "
+            f"`pip install -r requirements.txt`.\n"
+        )
+        return EXIT_ERROR
+
     if args.write_baseline:
         return EXIT_OK
     if args.exit_zero:
         return EXIT_OK
-    return EXIT_FINDINGS if report.gating(args.fail_on) else EXIT_OK
+
+    # A dependency advisory fails the build on the same threshold as a code
+    # finding. It is kept out of report.gating() because a dependency has no
+    # source, sink or line, and every consumer of a Finding assumes those
+    # exist -- so the two are summed here instead of merged upstream.
+    #
+    # Note the asymmetry with the parser check above, which is deliberate: an
+    # unreachable advisory database does NOT void the run. Taint analysis
+    # still completed over every file, so the code result is sound; only the
+    # dependency addendum is missing, and it is reported as a warning. Making
+    # it exit 2 would break every pipeline that runs without egress.
+    if report.gating(args.fail_on) or report.gating_dependencies(args.fail_on):
+        return EXIT_FINDINGS
+    return EXIT_OK
+
+
+#: Manifests the dependency check understands, by file name.
+MANIFESTS = ("requirements.txt", "package.json")
+
+
+def _find_manifests(root: str, files: list[str]) -> list[str]:
+    """Manifests inside the scan root.
+
+    Taken from the root rather than from the selection: a manifest is not a
+    source file, so it is not in `files`, but it describes the tree being
+    scanned. Only the top level and one directory down are searched, which
+    covers the ordinary layouts without walking a node_modules tree.
+    """
+    found: list[str] = []
+    for name in MANIFESTS:
+        candidate = os.path.join(root, name)
+        if os.path.isfile(candidate):
+            found.append(candidate)
+    try:
+        for entry in sorted(os.listdir(root)):
+            sub = os.path.join(root, entry)
+            if not os.path.isdir(sub) or entry.startswith(".") or entry in (
+                "node_modules", "venv", ".venv", "__pycache__", "dist", "build",
+            ):
+                continue
+            for name in MANIFESTS:
+                candidate = os.path.join(sub, name)
+                if os.path.isfile(candidate):
+                    found.append(candidate)
+    except OSError:
+        pass
+    return found
+
+
+def _check_dependencies(manifests: list[str], verbose: bool) -> dict:
+    """Check every manifest and merge the results into one dict.
+
+    Import and event loop are both local: the engine path must not pay for
+    httpx, and a CLI that is otherwise synchronous should not own a loop.
+
+    A failure to reach the database is reported as status "unavailable" with
+    the reason, never as an empty-and-therefore-clean result.
+    """
+    import asyncio
+
+    try:
+        from src.models.dependency_checker import DependencyChecker
+    except ImportError as exc:
+        return {
+            "status": "unavailable", "checked": 0, "vulnerabilities": [],
+            "skipped": [], "detail": f"dependency checker unavailable: {exc}",
+            "manifests": [os.path.basename(m) for m in manifests],
+        }
+
+    async def run() -> dict:
+        checker = DependencyChecker()
+        merged: dict = {
+            "status": "ok", "checked": 0, "vulnerabilities": [], "skipped": [],
+            "detail": "", "manifests": [],
+        }
+        for path in manifests:
+            name = os.path.basename(path)
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                    content = handle.read()
+            except OSError as exc:
+                merged["skipped"].append(
+                    {"dependency": name, "reason": f"unreadable: {exc}"}
+                )
+                continue
+            try:
+                if name == "requirements.txt":
+                    result = await checker.check_requirements(content)
+                else:
+                    result = await checker.check_package_json(content)
+            except Exception as exc:  # noqa: BLE001 - never fail the scan
+                merged["status"] = "unavailable"
+                merged["detail"] = f"{type(exc).__name__}: {exc}"
+                continue
+            data = result.to_dict()
+            merged["manifests"].append(name)
+            merged["checked"] += data.get("checked", 0)
+            merged["vulnerabilities"].extend(data.get("vulnerabilities", []))
+            merged["skipped"].extend(data.get("skipped", []))
+            # The worst status across manifests wins: one unreachable check
+            # must not be hidden by another that succeeded.
+            if data.get("status") == "unavailable" and merged["status"] != "unavailable":
+                merged["status"] = "unavailable"
+                merged["detail"] = data.get("detail", "")
+            elif data.get("status") == "degraded" and merged["status"] == "ok":
+                merged["status"] = "degraded"
+                merged["detail"] = data.get("detail", "")
+        return merged
+
+    _progress(verbose, f"securecode: checking {len(manifests)} manifest(s) for advisories")
+    try:
+        return asyncio.run(run())
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "status": "unavailable", "checked": 0, "vulnerabilities": [],
+            "skipped": [], "detail": f"{type(exc).__name__}: {exc}",
+            "manifests": [os.path.basename(m) for m in manifests],
+        }
+
 
 
 def cmd_rules(args: argparse.Namespace) -> int:
     # Prints the catalogue. Worth running in front of an examiner who asks
-    # what the scanner can find: 29 sink rules across 11 CWE classes, and the
-    # answer to "what are its limits" is the length of this list.
+    # what the scanner can find: the answer to "what are its limits" is the
+    # length of this list. Each rule's provenance is printed beside it,
+    # because part of the catalogue is imported from GitHub's MIT-licensed
+    # CodeQL models and NOTICE points here to account for it.
     from src.analysis.rules import RULESETS
 
     # A rule id can appear in more than one language's ruleset, so it is
@@ -379,18 +552,33 @@ def cmd_rules(args: argparse.Namespace) -> int:
                 "argument_indices": list(rule.arg_indices),
                 "requires_option": list(rule.requires_kwarg),
                 "safe_option": list(rule.safe_kwarg),
+                "provenance": rule.provenance,
             }
             for rule_id, (language, rule) in sorted(seen.items())
         ]
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
         return EXIT_OK
 
-    sys.stdout.write(f"{'rule':<20} {'cwe':<10} {'severity':<9} title\n")
+    sys.stdout.write(
+        f"{'rule':<26} {'cwe':<10} {'severity':<9} {'origin':<11} title\n"
+    )
     for rule_id, (language, rule) in sorted(seen.items()):
         sys.stdout.write(
-            f"{rule.id:<20} {rule.cwe:<10} {rule.severity.value:<9} {rule.title}\n"
+            f"{rule.id:<26} {rule.cwe:<10} {rule.severity.value:<9} "
+            f"{rule.provenance:<11} {rule.title}\n"
         )
-    sys.stdout.write(f"\n{len(seen)} sink rules\n")
+
+    counts: dict[str, int] = {}
+    for _, (_, rule) in seen.items():
+        counts[rule.provenance] = counts.get(rule.provenance, 0) + 1
+    breakdown = ", ".join(f"{n} {name}" for name, n in sorted(counts.items()))
+    cwes = sorted({rule.cwe for _, (_, rule) in seen.items()})
+    sys.stdout.write(
+        f"\n{len(seen)} sink rules ({breakdown}) across {len(cwes)} CWE classes\n"
+    )
+    sys.stdout.write(
+        "imported rules are credited in NOTICE at the repository root\n"
+    )
     return EXIT_OK
 
 

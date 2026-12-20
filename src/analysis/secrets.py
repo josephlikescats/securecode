@@ -101,6 +101,31 @@ def _is_placeholder(value: str) -> bool:
     return stripped.startswith("$") or stripped.startswith("%")
 
 
+
+#: A value made of lowercase words joined by `_` or `-`, e.g. "sensitive_data"
+#: or "not_configured". At least one separator is required, which is what
+#: separates a label from a passphrase: "correcthorsebatterystaple" is a
+#: plausible secret and does not match, while "sensitive_data" is plainly the
+#: name of a category and does.
+IDENTIFIER_LIKE = re.compile(r"^[a-z]+([_-][a-z]+)+$")
+
+
+def _looks_like_an_identifier(value: str) -> bool:
+    """True for a value that reads as a label rather than a credential.
+
+    Found by scanning this project with its own scanner: `engine.py` maps
+    category names with ``"secrets": "sensitive_data"``, and because the key
+    matches the credential-name pattern and the value is long enough and
+    matches no placeholder, it was reported as a hardcoded credential.
+
+    A real credential carries entropy -- mixed case, digits, or symbols.
+    A lowercase snake_case or kebab-case phrase carries none, and in a
+    dictionary keyed by credential-ish names it is overwhelmingly a label.
+    Requiring a separator keeps single-word passphrases detectable.
+    """
+    return bool(IDENTIFIER_LIKE.match(value.strip()))
+
+
 # Three independent signals, in priority order:
 #   1. a known provider token shape   -- unambiguous, confidence 0.98
 #   2. a literal bound to a secret-ish name -- confidence 0.70
@@ -116,6 +141,8 @@ def _classify(name: str, value: str) -> Optional[tuple[str, str, Severity, float
     if not name or not SECRET_NAME.search(name):
         return None
     if _is_placeholder(value):
+        return None
+    if _looks_like_an_identifier(value):
         return None
     if len(value) < 6:
         return None

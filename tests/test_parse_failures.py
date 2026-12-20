@@ -110,3 +110,85 @@ def test_the_parse_ok_column_is_added_to_an_existing_database(tmp_path):
     assert history.stats()["lines_scanned"] == 42, (
         "rows predating the column default to parsed, not to skipped"
     )
+
+
+# --- A missing parser is not a clean scan -------------------------------
+#
+# Distinct from the syntax errors above. A malformed file is the scanned
+# project's defect and the rest of the run is still a real scan. A missing
+# parser means an entire language went unexamined, so "no findings" describes
+# our installation rather than the code. This was a live bug: with
+# tree-sitter absent, a directory of vulnerable JavaScript printed its parse
+# errors and still exited 0, which is the one thing a gate must never do.
+
+from src.report.model import ScanReport
+from src.report.table import render as render_table
+
+
+def _report_with(errors):
+    report = ScanReport(root=".")
+    report.files_with_errors = list(errors)
+    return report
+
+
+def test_a_missing_parser_is_told_apart_from_a_syntax_error():
+    report = _report_with([
+        ("a.js", "parser unavailable: No module named 'tree_sitter'"),
+        ("b.py", "invalid syntax (line 2)"),
+    ])
+    assert report.unavailable_parsers() == ["a.js"]
+
+
+def test_a_syntax_error_alone_does_not_void_the_gate():
+    report = _report_with([("b.py", "invalid syntax (line 2)")])
+    assert report.unavailable_parsers() == []
+
+
+def test_the_table_will_not_print_passing_when_a_parser_is_missing():
+    report = _report_with([
+        ("a.js", "parser unavailable: No module named 'tree_sitter'"),
+    ])
+    out = render_table(report, "low")
+    assert "passing" not in out
+    assert "VOID" in out
+
+
+def test_the_cli_exits_two_when_a_parser_is_missing(tmp_path, monkeypatch):
+    from src.cli import main as cli
+
+    js = tmp_path / "app.js"
+    js.write_text(
+        'const app = require("express")();\n'
+        'app.get("/a", (req, res) => { res.send(eval(req.query.x)); });\n',
+        encoding="utf-8",
+    )
+
+    import src.analysis.languages.js_adapter as js_adapter
+
+    def _unavailable(*args, **kwargs):
+        raise ImportError("No module named 'tree_sitter'")
+
+    js_adapter._parser.cache_clear()
+    monkeypatch.setattr(js_adapter, "_parser", _unavailable)
+
+    code = cli.main(["scan", str(tmp_path), "--fail-on", "low"])
+    assert code == 2, "a scan that could not run must not exit 0 or 1"
+
+
+def test_exit_zero_does_not_suppress_a_missing_parser(tmp_path, monkeypatch):
+    # --exit-zero promises to ignore what a *completed* scan found. It was
+    # never a promise to ignore a scan that did not happen.
+    from src.cli import main as cli
+    import src.analysis.languages.js_adapter as js_adapter
+
+    js = tmp_path / "app.js"
+    js.write_text('eval(req.query.x);\n', encoding="utf-8")
+
+    def _unavailable(*args, **kwargs):
+        raise ImportError("No module named 'tree_sitter'")
+
+    js_adapter._parser.cache_clear()
+    monkeypatch.setattr(js_adapter, "_parser", _unavailable)
+
+    code = cli.main(["scan", str(tmp_path), "--fail-on", "low", "--exit-zero"])
+    assert code == 2
