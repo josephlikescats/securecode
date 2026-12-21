@@ -27,6 +27,7 @@ import BatchScan from '../components/scan/BatchScan'
 import FindingCard from '../components/findings/FindingCard'
 import type { FindingLike, FixLike } from '../components/findings/FindingCard'
 import { itemVariants, listVariants, pageVariants } from '../design/motion'
+import { parseRepoUrl } from '../utils/parseRepoUrl'
 import { ACCENT, LINE, MONO_STACK, RADIUS, TYPE, WASH } from '../design/tokens'
 
 /**
@@ -87,14 +88,15 @@ export default function ScanPage() {
   const [code, setCode] = useState(SAMPLE)
   const [language, setLanguage] = useState('python')
   const [filePath, setFilePath] = useState('app.py')
-  const [owner, setOwner] = useState('')
-  const [repo, setRepo] = useState('')
+  const [repoUrl, setRepoUrl] = useState('')
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<ScanResult | null>(null)
   const [fixes, setFixes] = useState<Record<string, FixLike>>({})
   const [repoSummary, setRepoSummary] = useState<string | null>(null)
+
+  const parsedRepo = useMemo(() => parseRepoUrl(repoUrl), [repoUrl])
 
   const reset = () => {
     setError(null)
@@ -152,9 +154,10 @@ export default function ScanPage() {
     reset()
     setBusy(true)
     try {
+      if (!parsedRepo.ok) return
       const response = await axios.post('/api/v1/scan/github', {
-        owner: owner.trim(),
-        repo: repo.trim(),
+        owner: parsedRepo.owner,
+        repo: parsedRepo.repo,
       })
       const data = response.data
       const flattened: FindingLike[] = []
@@ -300,16 +303,32 @@ export default function ScanPage() {
             {mode === 'github' && (
               <Box>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
-                  <TextField label="Owner" placeholder="corydolphin" value={owner}
-                    onChange={e => setOwner(e.target.value)} sx={{ flex: 1 }} />
-                  <TextField label="Repository" placeholder="flask-cors" value={repo}
-                    onChange={e => setRepo(e.target.value)} sx={{ flex: 1 }} />
+                  <TextField
+                    label="Repository URL"
+                    placeholder="https://github.com/corydolphin/flask-cors"
+                    value={repoUrl}
+                    onChange={e => setRepoUrl(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !busy && parsedRepo.ok) scanRepo()
+                    }}
+                    error={repoUrl.trim().length > 0 && !parsedRepo.ok}
+                    helperText={
+                      repoUrl.trim().length > 0 && !parsedRepo.ok
+                        ? parsedRepo.reason
+                        : parsedRepo.ok
+                          ? `${parsedRepo.owner}/${parsedRepo.repo}`
+                          : ' '
+                    }
+                    spellCheck={false}
+                    sx={{ flex: 1 }}
+                  />
                   <Button
                     variant="contained"
                     size="large"
-                    disabled={busy || !owner.trim() || !repo.trim()}
+                    disabled={busy || !parsedRepo.ok}
                     onClick={scanRepo}
                     startIcon={busy ? <CircularProgress size={15} color="inherit" /> : <GitHubIcon />}
+                    sx={{ alignSelf: { xs: 'stretch', sm: 'flex-start' } }}
                   >
                     {busy ? 'Scanning…' : 'Scan'}
                   </Button>

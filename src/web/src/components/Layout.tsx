@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -37,6 +37,7 @@ import {
 } from '@mui/icons-material'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import axios from '../api/client'
+import { parseRepoUrl } from '../utils/parseRepoUrl'
 import { CHROME, INK, SURFACE } from '../viz/tokens'
 
 const DRAWER_WIDTH = 248
@@ -57,9 +58,9 @@ export default function Layout() {
 
   const [mobileOpen, setMobileOpen] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
-  const [owner, setOwner] = useState('')
-  const [repo, setRepo] = useState('')
+  const [repoUrl, setRepoUrl] = useState('')
   const [scanning, setScanning] = useState(false)
+  const parsedRepo = useMemo(() => parseRepoUrl(repoUrl), [repoUrl])
   const [snack, setSnack] = useState<{ open: boolean; message: string; severity: 'info' | 'error' }>({
     open: false,
     message: '',
@@ -155,10 +156,13 @@ export default function Layout() {
   )
 
   const runGithubScan = async () => {
-    if (!owner.trim() || !repo.trim()) return
+    if (!parsedRepo.ok) return
     setScanning(true)
     try {
-      const { data } = await axios.post('/api/v1/scan/github', { owner: owner.trim(), repo: repo.trim() })
+      const { data } = await axios.post('/api/v1/scan/github', {
+        owner: parsedRepo.owner,
+        repo: parsedRepo.repo,
+      })
       setSnack({
         open: true,
         severity: 'info',
@@ -247,21 +251,37 @@ export default function Layout() {
             The repository is cloned, analysed, and discarded. Only public repositories work without a
             configured token.
           </Typography>
-          <Stack gap={2}>
-            <TextField label="Owner" value={owner} onChange={(e) => setOwner(e.target.value)} fullWidth placeholder="octocat" />
-            <TextField label="Repository" value={repo} onChange={(e) => setRepo(e.target.value)} fullWidth placeholder="Hello-World" />
-          </Stack>
+          <TextField
+            label="Repository URL"
+            value={repoUrl}
+            onChange={(e) => setRepoUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !scanning && parsedRepo.ok) runGithubScan()
+            }}
+            error={repoUrl.trim().length > 0 && !parsedRepo.ok}
+            helperText={
+              repoUrl.trim().length > 0 && !parsedRepo.ok
+                ? parsedRepo.reason
+                : parsedRepo.ok
+                  ? `${parsedRepo.owner}/${parsedRepo.repo}`
+                  : ' '
+            }
+            spellCheck={false}
+            fullWidth
+            autoFocus
+            placeholder="https://github.com/octocat/Hello-World"
+          />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
           <Button onClick={() => setQuickOpen(false)} color="inherit">
             Cancel
           </Button>
-          <Tooltip title={!owner.trim() || !repo.trim() ? 'Enter an owner and repository' : ''}>
+          <Tooltip title={parsedRepo.ok ? '' : 'Paste a GitHub repository URL'}>
             <span>
               <Button
                 variant="contained"
                 onClick={runGithubScan}
-                disabled={scanning || !owner.trim() || !repo.trim()}
+                disabled={scanning || !parsedRepo.ok}
                 sx={{ minWidth: 118 }}
               >
                 {scanning ? <CircularProgress size={18} color="inherit" /> : 'Start scan'}
