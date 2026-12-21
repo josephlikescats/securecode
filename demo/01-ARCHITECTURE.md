@@ -128,9 +128,13 @@ finding with `suppressed_by` when a recognized sanitizer blocks the relevant
 weakness. No model is involved in this detection path.
 
 The rules are handcrafted, not learned from the CVE data pipeline. The current
-catalogue has **29 unique sink rules: 15 Python and 14 JS/TS, spanning 11 CWEs**.
-The secret detector is a separate rule family for CWE-798. Run `python -m
-src.cli.main rules` for the actual catalogue.
+catalogue has **41 unique sink rules spanning 12 CWEs** -- 29 built in, 9 hand-authored
+and 3 imported from CodeQL's Models-as-Data rows (credited in `NOTICE`). `securecode rules`
+prints the breakdown with an `origin` column.
+The secret detector is a separate rule family for CWE-798, and since 20 December it
+runs inside `securecode scan` as well as in the API (`--no-secrets` turns it off).
+Dependency advisories are a third detector on the same footing. All three feed one
+exit code. Run `python -m src.cli.main rules` for the actual sink catalogue.
 
 For SQL, these two calls have different meanings:
 

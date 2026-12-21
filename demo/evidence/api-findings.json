@@ -35,12 +35,12 @@
       "sanitizers_seen": [],
       "file_path": "demo/fixtures/python/secret_literal.py",
       "invariant": "No credential literal may appear in source; the value must resolve from an approved secret store or the environment at run time.",
-      "scan_id": "b6ac6633-23d5-4a26-8e35-c1de12fd358c",
+      "scan_id": "bef9f02b-a135-4a62-880f-b3a83ddc1882",
       "language": "python",
-      "scanned_at": "2026-10-16T08:19:54.164472",
+      "scanned_at": "2026-12-21T20:45:11.986759",
       "occurrences": 1,
-      "last_seen": "2026-10-16T08:19:54.164472",
-      "first_seen": "2026-10-16T08:19:54.164472"
+      "last_seen": "2026-12-21T20:45:11.986759",
+      "first_seen": "2026-12-21T20:45:11.986759"
     },
     {
       "id": "js-xss-react_3",
@@ -90,12 +90,12 @@
       "sanitizers_seen": [],
       "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
       "invariant": "Untrusted input must be sanitised to a safe subset before being injected as raw HTML.",
-      "scan_id": "a22bab44-47fa-4051-8791-9ad35d123d24",
+      "scan_id": "70e0c047-58fd-41db-8a6b-4983b995d0d0",
       "language": "tsx",
-      "scanned_at": "2026-10-16T08:19:54.140981",
+      "scanned_at": "2026-12-21T20:45:11.963926",
       "occurrences": 1,
-      "last_seen": "2026-10-16T08:19:54.140981",
-      "first_seen": "2026-10-16T08:19:54.140981"
+      "last_seen": "2026-12-21T20:45:11.963926",
+      "first_seen": "2026-12-21T20:45:11.963926"
     },
     {
       "id": "js-xss-dom_4",
@@ -145,12 +145,12 @@
       "sanitizers_seen": [],
       "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
       "invariant": "Untrusted input must be escaped before reaching an HTML sink.",
-      "scan_id": "2735af4e-c3ac-4fa4-9da3-2276399614c2",
+      "scan_id": "a3161d66-2dc3-443b-98de-5ff1c5036f49",
       "language": "javascript",
-      "scanned_at": "2026-10-16T08:19:54.085608",
+      "scanned_at": "2026-12-21T20:45:11.935697",
       "occurrences": 1,
-      "last_seen": "2026-10-16T08:19:54.085608",
-      "first_seen": "2026-10-16T08:19:54.085608"
+      "last_seen": "2026-12-21T20:45:11.935697",
+      "first_seen": "2026-12-21T20:45:11.935697"
     },
     {
       "id": "py-cmdi-system_6",
@@ -206,12 +206,12 @@
       "sanitizers_seen": [],
       "file_path": "demo/fixtures/python/command_vulnerable.py",
       "invariant": "Untrusted input must not be interpreted as shell syntax or commands.",
-      "scan_id": "a2140eff-35e7-4f8b-bd00-25195087fb48",
+      "scan_id": "a23a1bb0-fdbc-4b3f-8970-e94348f4e840",
       "language": "python",
-      "scanned_at": "2026-10-16T08:19:54.011769",
+      "scanned_at": "2026-12-21T20:45:11.902190",
       "occurrences": 1,
-      "last_seen": "2026-10-16T08:19:54.011769",
-      "first_seen": "2026-10-16T08:19:54.011769"
+      "last_seen": "2026-12-21T20:45:11.902190",
+      "first_seen": "2026-12-21T20:45:11.902190"
     },
     {
       "id": "py-sqli_8",
@@ -267,12 +267,12 @@
       "sanitizers_seen": [],
       "file_path": "demo/fixtures/python/sql_vulnerable.py",
       "invariant": "Untrusted input must remain query data and must not alter SQL structure.",
-      "scan_id": "e6111ec1-84fd-453e-b54e-0f5e7c8462da",
+      "scan_id": "06c88a6a-15f0-4977-b6e1-366f47023d42",
       "language": "python",
-      "scanned_at": "2026-10-16T08:19:53.981882",
+      "scanned_at": "2026-12-21T20:45:11.879179",
       "occurrences": 1,
-      "last_seen": "2026-10-16T08:19:53.981882",
-      "first_seen": "2026-10-16T08:19:53.981882"
+      "last_seen": "2026-12-21T20:45:11.879179",
+      "first_seen": "2026-12-21T20:45:11.879179"
     }
   ],
   "truncated": false,

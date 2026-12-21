@@ -5,7 +5,7 @@
     "file_path": "demo/fixtures/react/xss_vulnerable.tsx"
   },
   "response": {
-    "scan_id": "a22bab44-47fa-4051-8791-9ad35d123d24",
+    "scan_id": "70e0c047-58fd-41db-8a6b-4983b995d0d0",
     "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
     "language": "tsx",
     "findings": [
@@ -102,13 +102,13 @@
         "confidence": 0.9
       }
     ],
-    "scan_time_ms": 32.351700006984174,
+    "scan_time_ms": 5.964299999504874,
     "lines_scanned": 4,
     "has_issues": true,
     "functions_analyzed": 1,
     "parse_ok": true,
     "error": null,
     "suppressed": 0,
-    "scanned_at": "2026-10-16T08:19:54.140981"
+    "scanned_at": "2026-12-21T20:45:11.963926"
   }
 }

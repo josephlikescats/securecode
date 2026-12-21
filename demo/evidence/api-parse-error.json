@@ -1,15 +1,15 @@
 {
-  "scan_id": "63b1f2f2-2f6a-4221-83b3-3b7030e67c79",
+  "scan_id": "70a12fa0-88a4-4669-bdcb-463541f64a2e",
   "file_path": "broken.py",
   "language": "python",
   "findings": [],
   "fingerprints": [],
-  "scan_time_ms": 0.2865000278688967,
+  "scan_time_ms": 0.4122000000279513,
   "lines_scanned": 2,
   "has_issues": false,
   "functions_analyzed": 0,
   "parse_ok": false,
   "error": "SyntaxError: '(' was never closed at line 1",
   "suppressed": 0,
-  "scanned_at": "2026-10-16T08:19:54.201226"
+  "scanned_at": "2026-12-21T20:45:12.021456"
 }

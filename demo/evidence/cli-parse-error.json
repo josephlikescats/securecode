@@ -5,8 +5,8 @@
   },
   "root": "C:\\Users\\rachi\\DevSecOps\\demo\\workspace",
   "mode": "engine",
-  "started_at": "2026-10-16T02:49:58.002761+00:00",
-  "duration_seconds": 0.001,
+  "started_at": "2026-12-21T15:15:17.934624+00:00",
+  "duration_seconds": 0.003,
   "command_line": "securecode scan C:\\Users\\rachi\\DevSecOps\\demo\\workspace\\parse_error.py --format json -o demo/evidence/cli-parse-error.json",
   "scope": {
     "files_scanned": 1,
@@ -29,6 +29,7 @@
     "suppressed_by_sanitizer": 0
   },
   "llm": null,
+  "dependencies": null,
   "warnings": [],
   "findings": []
 }

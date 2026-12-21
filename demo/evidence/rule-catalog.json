@@ -22,7 +22,8 @@
     "safe_option": [
       "filter",
       "onentry"
-    ]
+    ],
+    "provenance": "builtin"
   },
   {
     "id": "js-cmdi",
@@ -44,7 +45,29 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "js-cmdi-shell-option",
+    "language": "javascript",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "Command injection via spawn with a shell",
+    "invariant": "An argument vector is safe; a shell string is not.",
+    "patterns": [
+      "child_process.spawn",
+      "child_process.spawnSync",
+      "cp.spawn",
+      "cp.spawnSync"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "js-code-exec",
@@ -64,7 +87,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-deserialize",
@@ -82,7 +106,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-ldap",
@@ -101,7 +126,8 @@
     "requires_option": [
       "filter"
     ],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-path",
@@ -122,7 +148,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-path-write",
@@ -158,7 +185,8 @@
       1
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-redirect",
@@ -175,7 +203,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-sqli",
@@ -195,7 +224,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-ssrf",
@@ -217,7 +247,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-ssti",
@@ -245,7 +276,33 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "js-xss-angular-trust",
+    "language": "javascript",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "critical",
+    "title": "Cross-site scripting via an explicit sanitiser bypass",
+    "invariant": "A sanitiser bypass must never receive untrusted input -- that is the whole point of the bypass.",
+    "patterns": [
+      "*.trustAsHtml",
+      "*.trustAsJs",
+      "*.trustAsResourceUrl",
+      "*.bypassSecurityTrustHtml",
+      "*.bypassSecurityTrustScript",
+      "*.bypassSecurityTrustUrl",
+      "*.bypassSecurityTrustResourceUrl",
+      "*.bypassSecurityTrustStyle"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "js-xss-dom",
@@ -266,7 +323,29 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "js-xss-jquery-html",
+    "language": "javascript",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting via jQuery HTML insertion",
+    "invariant": "Untrusted input must not be parsed as HTML. Use .text() instead of .html().",
+    "patterns": [
+      "*.html",
+      "*.wrap",
+      "*.wrapAll",
+      "*.wrapInner"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "js-xss-react",
@@ -283,7 +362,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-xxe",
@@ -306,7 +386,103 @@
       "noent",
       "replaceEntities"
     ],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "mad-mongodb-sink",
+    "language": "javascript",
+    "cwe": "CWE-943",
+    "category": "injection",
+    "severity": "high",
+    "title": "NoSQL injection",
+    "invariant": "A query document must not be built from untrusted input.",
+    "patterns": [
+      "*.$where",
+      "*.aggregate",
+      "*.and",
+      "*.countDocuments",
+      "*.deleteMany",
+      "*.deleteOne",
+      "*.distinct",
+      "*.exists",
+      "*.findAndModify",
+      "*.findById",
+      "*.findByIdAndDelete",
+      "*.findByIdAndRemove",
+      "*.findByIdAndUpdate",
+      "*.findOne",
+      "*.findOneAndDelete",
+      "*.findOneAndRemove",
+      "*.findOneAndReplace",
+      "*.findOneAndUpdate",
+      "*.geoSearch",
+      "*.nor",
+      "*.or",
+      "*.replaceOne",
+      "*.setUpdate",
+      "*.updateMany",
+      "*.updateOne",
+      "*.where"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "codeql-mad"
+  },
+  {
+    "id": "mad-request-forgery",
+    "language": "python",
+    "cwe": "CWE-918",
+    "category": "ssrf",
+    "severity": "high",
+    "title": "Server-side request forgery",
+    "invariant": "A request target must not be chosen by untrusted input.",
+    "patterns": [
+      "*.append_block_from_url",
+      "*.download_blob_from_url",
+      "*.from_blob_url",
+      "*.from_container_url",
+      "*.from_directory_url",
+      "*.from_file_url",
+      "*.from_queue_url",
+      "*.from_share_url",
+      "*.get_page_range_diff_for_managed_disk",
+      "*.stage_block_from_url",
+      "*.start_copy_from_url",
+      "*.upload_blob_from_url",
+      "*.upload_blob_to_url",
+      "*.upload_pages_from_url",
+      "*.upload_range_from_url"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "codeql-mad"
+  },
+  {
+    "id": "mad-sql-injection",
+    "language": "javascript",
+    "cwe": "CWE-89",
+    "category": "injection",
+    "severity": "critical",
+    "title": "SQL injection",
+    "invariant": "Query text must not be built from untrusted input.",
+    "patterns": [
+      "*.asIs",
+      "*.batchUpdate",
+      "*.literal"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "codeql-mad"
   },
   {
     "id": "py-archive",
@@ -328,7 +504,8 @@
     "safe_option": [
       "filter",
       "members"
-    ]
+    ],
+    "provenance": "builtin"
   },
   {
     "id": "py-cmdi-subprocess",
@@ -351,7 +528,8 @@
     "requires_option": [
       "shell"
     ],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-cmdi-system",
@@ -371,7 +549,37 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-cmdi-task-runners",
+    "language": "python",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "Command injection via a task runner or process spawn",
+    "invariant": "A command must not be assembled from untrusted input.",
+    "patterns": [
+      "invoke.run",
+      "fabric.api.run",
+      "fabric.api.local",
+      "fabric.api.sudo",
+      "pty.spawn",
+      "commands.getoutput",
+      "commands.getstatusoutput",
+      "asyncio.create_subprocess_shell",
+      "os.spawnl",
+      "os.spawnv",
+      "os.spawnve",
+      "os.posix_spawn"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-code-exec",
@@ -390,7 +598,36 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-deser-unsafe-load",
+    "language": "python",
+    "cwe": "CWE-502",
+    "category": "deserialization",
+    "severity": "critical",
+    "title": "Deserialization of untrusted data",
+    "invariant": "These loaders can construct arbitrary objects, which means arbitrary code.",
+    "patterns": [
+      "yaml.unsafe_load",
+      "yaml.full_load",
+      "torch.load",
+      "joblib.load",
+      "pandas.read_pickle",
+      "pd.read_pickle",
+      "shelve.open",
+      "cPickle.load",
+      "cPickle.loads",
+      "_pickle.load",
+      "_pickle.loads"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-deserialize",
@@ -412,7 +649,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-ldap",
@@ -433,7 +671,8 @@
       2
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-path",
@@ -456,7 +695,33 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-path-traversal-extra",
+    "language": "python",
+    "cwe": "CWE-22",
+    "category": "path",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "A path built from untrusted input must be confined to an intended directory.",
+    "patterns": [
+      "send_from_directory",
+      "flask.send_from_directory",
+      "aiofiles.open",
+      "os.scandir",
+      "os.listdir",
+      "glob.glob",
+      "glob.iglob"
+    ],
+    "argument_indices": [
+      0,
+      1
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-path-write",
@@ -482,7 +747,8 @@
       1
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-redirect",
@@ -502,7 +768,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-sqli",
@@ -523,7 +790,30 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-sqli-raw-extra",
+    "language": "python",
+    "cwe": "CWE-89",
+    "category": "injection",
+    "severity": "critical",
+    "title": "SQL injection via a raw-SQL escape hatch",
+    "invariant": "Use bound parameters. String concatenation into SQL is never safe.",
+    "patterns": [
+      "*.exec_driver_sql",
+      "*.extra",
+      "RawSQL",
+      "django.db.models.RawSQL",
+      "*.from_statement"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-ssrf",
@@ -545,7 +835,38 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-ssrf-clients",
+    "language": "python",
+    "cwe": "CWE-918",
+    "category": "ssrf",
+    "severity": "high",
+    "title": "Server-side request forgery",
+    "invariant": "A request target must not be chosen by untrusted input.",
+    "patterns": [
+      "requests.request",
+      "requests.head",
+      "requests.patch",
+      "requests.options",
+      "httpx.post",
+      "httpx.put",
+      "httpx.delete",
+      "httpx.request",
+      "httpx.stream",
+      "aiohttp.request",
+      "urllib.request.Request",
+      "urllib3.PoolManager.request"
+    ],
+    "argument_indices": [
+      0,
+      1
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-ssti",
@@ -566,7 +887,8 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-xss",
@@ -587,7 +909,31 @@
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-xss-django-safe",
+    "language": "python",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting via Django mark_safe",
+    "invariant": "mark_safe asserts a string is already escaped. Untrusted input does not satisfy that.",
+    "patterns": [
+      "mark_safe",
+      "django.utils.safestring.mark_safe",
+      "SafeString",
+      "django.utils.safestring.SafeString",
+      "format_html",
+      "django.utils.html.format_html"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-xxe",
@@ -612,7 +958,8 @@
     "requires_option": [],
     "safe_option": [
       "parser"
-    ]
+    ],
+    "provenance": "builtin"
   },
   {
     "id": "py-yaml",
@@ -632,6 +979,7 @@
     "safe_option": [
       "Loader",
       "loader"
-    ]
+    ],
+    "provenance": "builtin"
   }
 ]

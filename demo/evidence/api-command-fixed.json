@@ -5,18 +5,18 @@
     "file_path": "demo/fixtures/python/command_fixed.py"
   },
   "response": {
-    "scan_id": "4fd45a75-a381-4563-83ab-b2f9f19b8925",
+    "scan_id": "92d40fe2-c604-4691-b48d-11555ce2b7f8",
     "file_path": "demo/fixtures/python/command_fixed.py",
     "language": "python",
     "findings": [],
     "fingerprints": [],
-    "scan_time_ms": 1.846900035161525,
+    "scan_time_ms": 1.3816999999107793,
     "lines_scanned": 11,
     "has_issues": false,
     "functions_analyzed": 2,
     "parse_ok": true,
     "error": null,
     "suppressed": 0,
-    "scanned_at": "2026-10-16T08:19:54.022985"
+    "scanned_at": "2026-12-21T20:45:11.914589"
   }
 }

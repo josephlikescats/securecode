@@ -54,7 +54,7 @@ def main() -> int:
 
     print("SecureCode code learner")
     print(f"  opening {target}")
-    print("  294 units across 15 files. Use Next, or the arrow keys.")
+    print("  304 units across 15 files. Use Next, or the arrow keys.")
     print("  Progress is saved in your browser, so you can close this window.")
 
     opened = False

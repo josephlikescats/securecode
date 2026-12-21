@@ -1,5 +1,5 @@
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
+$ python -m src.cli.main rules --format json
 [
   {
     "id": "js-archive",
@@ -24,7 +24,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
     "safe_option": [
       "filter",
       "onentry"
-    ]
+    ],
+    "provenance": "builtin"
   },
   {
     "id": "js-cmdi",
@@ -46,7 +47,29 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "js-cmdi-shell-option",
+    "language": "javascript",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "Command injection via spawn with a shell",
+    "invariant": "An argument vector is safe; a shell string is not.",
+    "patterns": [
+      "child_process.spawn",
+      "child_process.spawnSync",
+      "cp.spawn",
+      "cp.spawnSync"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "js-code-exec",
@@ -66,7 +89,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-deserialize",
@@ -84,7 +108,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-ldap",
@@ -103,7 +128,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
     "requires_option": [
       "filter"
     ],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-path",
@@ -124,7 +150,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-path-write",
@@ -160,7 +187,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       1
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-redirect",
@@ -177,7 +205,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-sqli",
@@ -197,7 +226,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-ssrf",
@@ -219,7 +249,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-ssti",
@@ -247,7 +278,33 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "js-xss-angular-trust",
+    "language": "javascript",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "critical",
+    "title": "Cross-site scripting via an explicit sanitiser bypass",
+    "invariant": "A sanitiser bypass must never receive untrusted input -- that is the whole point of the bypass.",
+    "patterns": [
+      "*.trustAsHtml",
+      "*.trustAsJs",
+      "*.trustAsResourceUrl",
+      "*.bypassSecurityTrustHtml",
+      "*.bypassSecurityTrustScript",
+      "*.bypassSecurityTrustUrl",
+      "*.bypassSecurityTrustResourceUrl",
+      "*.bypassSecurityTrustStyle"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "js-xss-dom",
@@ -268,7 +325,29 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "js-xss-jquery-html",
+    "language": "javascript",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting via jQuery HTML insertion",
+    "invariant": "Untrusted input must not be parsed as HTML. Use .text() instead of .html().",
+    "patterns": [
+      "*.html",
+      "*.wrap",
+      "*.wrapAll",
+      "*.wrapInner"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "js-xss-react",
@@ -285,7 +364,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "js-xxe",
@@ -308,7 +388,103 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       "noent",
       "replaceEntities"
     ],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "mad-mongodb-sink",
+    "language": "javascript",
+    "cwe": "CWE-943",
+    "category": "injection",
+    "severity": "high",
+    "title": "NoSQL injection",
+    "invariant": "A query document must not be built from untrusted input.",
+    "patterns": [
+      "*.$where",
+      "*.aggregate",
+      "*.and",
+      "*.countDocuments",
+      "*.deleteMany",
+      "*.deleteOne",
+      "*.distinct",
+      "*.exists",
+      "*.findAndModify",
+      "*.findById",
+      "*.findByIdAndDelete",
+      "*.findByIdAndRemove",
+      "*.findByIdAndUpdate",
+      "*.findOne",
+      "*.findOneAndDelete",
+      "*.findOneAndRemove",
+      "*.findOneAndReplace",
+      "*.findOneAndUpdate",
+      "*.geoSearch",
+      "*.nor",
+      "*.or",
+      "*.replaceOne",
+      "*.setUpdate",
+      "*.updateMany",
+      "*.updateOne",
+      "*.where"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "codeql-mad"
+  },
+  {
+    "id": "mad-request-forgery",
+    "language": "python",
+    "cwe": "CWE-918",
+    "category": "ssrf",
+    "severity": "high",
+    "title": "Server-side request forgery",
+    "invariant": "A request target must not be chosen by untrusted input.",
+    "patterns": [
+      "*.append_block_from_url",
+      "*.download_blob_from_url",
+      "*.from_blob_url",
+      "*.from_container_url",
+      "*.from_directory_url",
+      "*.from_file_url",
+      "*.from_queue_url",
+      "*.from_share_url",
+      "*.get_page_range_diff_for_managed_disk",
+      "*.stage_block_from_url",
+      "*.start_copy_from_url",
+      "*.upload_blob_from_url",
+      "*.upload_blob_to_url",
+      "*.upload_pages_from_url",
+      "*.upload_range_from_url"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "codeql-mad"
+  },
+  {
+    "id": "mad-sql-injection",
+    "language": "javascript",
+    "cwe": "CWE-89",
+    "category": "injection",
+    "severity": "critical",
+    "title": "SQL injection",
+    "invariant": "Query text must not be built from untrusted input.",
+    "patterns": [
+      "*.asIs",
+      "*.batchUpdate",
+      "*.literal"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "codeql-mad"
   },
   {
     "id": "py-archive",
@@ -330,7 +506,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
     "safe_option": [
       "filter",
       "members"
-    ]
+    ],
+    "provenance": "builtin"
   },
   {
     "id": "py-cmdi-subprocess",
@@ -353,7 +530,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
     "requires_option": [
       "shell"
     ],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-cmdi-system",
@@ -373,7 +551,37 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-cmdi-task-runners",
+    "language": "python",
+    "cwe": "CWE-78",
+    "category": "injection",
+    "severity": "critical",
+    "title": "Command injection via a task runner or process spawn",
+    "invariant": "A command must not be assembled from untrusted input.",
+    "patterns": [
+      "invoke.run",
+      "fabric.api.run",
+      "fabric.api.local",
+      "fabric.api.sudo",
+      "pty.spawn",
+      "commands.getoutput",
+      "commands.getstatusoutput",
+      "asyncio.create_subprocess_shell",
+      "os.spawnl",
+      "os.spawnv",
+      "os.spawnve",
+      "os.posix_spawn"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-code-exec",
@@ -392,7 +600,36 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-deser-unsafe-load",
+    "language": "python",
+    "cwe": "CWE-502",
+    "category": "deserialization",
+    "severity": "critical",
+    "title": "Deserialization of untrusted data",
+    "invariant": "These loaders can construct arbitrary objects, which means arbitrary code.",
+    "patterns": [
+      "yaml.unsafe_load",
+      "yaml.full_load",
+      "torch.load",
+      "joblib.load",
+      "pandas.read_pickle",
+      "pd.read_pickle",
+      "shelve.open",
+      "cPickle.load",
+      "cPickle.loads",
+      "_pickle.load",
+      "_pickle.loads"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-deserialize",
@@ -414,7 +651,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-ldap",
@@ -435,7 +673,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       2
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-path",
@@ -458,7 +697,33 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-path-traversal-extra",
+    "language": "python",
+    "cwe": "CWE-22",
+    "category": "path",
+    "severity": "high",
+    "title": "Path traversal",
+    "invariant": "A path built from untrusted input must be confined to an intended directory.",
+    "patterns": [
+      "send_from_directory",
+      "flask.send_from_directory",
+      "aiofiles.open",
+      "os.scandir",
+      "os.listdir",
+      "glob.glob",
+      "glob.iglob"
+    ],
+    "argument_indices": [
+      0,
+      1
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-path-write",
@@ -484,7 +749,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       1
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-redirect",
@@ -504,7 +770,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-sqli",
@@ -525,7 +792,30 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-sqli-raw-extra",
+    "language": "python",
+    "cwe": "CWE-89",
+    "category": "injection",
+    "severity": "critical",
+    "title": "SQL injection via a raw-SQL escape hatch",
+    "invariant": "Use bound parameters. String concatenation into SQL is never safe.",
+    "patterns": [
+      "*.exec_driver_sql",
+      "*.extra",
+      "RawSQL",
+      "django.db.models.RawSQL",
+      "*.from_statement"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-ssrf",
@@ -547,7 +837,38 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-ssrf-clients",
+    "language": "python",
+    "cwe": "CWE-918",
+    "category": "ssrf",
+    "severity": "high",
+    "title": "Server-side request forgery",
+    "invariant": "A request target must not be chosen by untrusted input.",
+    "patterns": [
+      "requests.request",
+      "requests.head",
+      "requests.patch",
+      "requests.options",
+      "httpx.post",
+      "httpx.put",
+      "httpx.delete",
+      "httpx.request",
+      "httpx.stream",
+      "aiohttp.request",
+      "urllib.request.Request",
+      "urllib3.PoolManager.request"
+    ],
+    "argument_indices": [
+      0,
+      1
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-ssti",
@@ -568,7 +889,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
   },
   {
     "id": "py-xss",
@@ -589,7 +911,31 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
       0
     ],
     "requires_option": [],
-    "safe_option": []
+    "safe_option": [],
+    "provenance": "builtin"
+  },
+  {
+    "id": "py-xss-django-safe",
+    "language": "python",
+    "cwe": "CWE-79",
+    "category": "xss",
+    "severity": "high",
+    "title": "Cross-site scripting via Django mark_safe",
+    "invariant": "mark_safe asserts a string is already escaped. Untrusted input does not satisfy that.",
+    "patterns": [
+      "mark_safe",
+      "django.utils.safestring.mark_safe",
+      "SafeString",
+      "django.utils.safestring.SafeString",
+      "format_html",
+      "django.utils.html.format_html"
+    ],
+    "argument_indices": [
+      0
+    ],
+    "requires_option": [],
+    "safe_option": [],
+    "provenance": "authored"
   },
   {
     "id": "py-xxe",
@@ -614,7 +960,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
     "requires_option": [],
     "safe_option": [
       "parser"
-    ]
+    ],
+    "provenance": "builtin"
   },
   {
     "id": "py-yaml",
@@ -634,7 +981,8 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
     "safe_option": [
       "Loader",
       "loader"
-    ]
+    ],
+    "provenance": "builtin"
   }
 ]
 
@@ -642,7 +990,7 @@ $ <project>\.venv\Scripts\python.exe -m src.cli.main rules --format json
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py
+$ python -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py
 [CRIT] SQL injection  [CWE-89 py-sqli]
        sql_vulnerable.py:8 in lookup_user
          line     6  source       input  -- Process stdin
@@ -661,7 +1009,7 @@ securecode: scanning 1 file(s)
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_fixed.py
+$ python -m src.cli.main scan demo/fixtures/python/sql_fixed.py
 scanned     1 files, 8 lines in 0.00s
 findings    0
 gate        nothing at or above high -- passing
@@ -671,7 +1019,7 @@ securecode: scanning 1 file(s)
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/unresolved.py
+$ python -m src.cli.main scan demo/fixtures/python/unresolved.py
 [CRIT] OS command injection  [CWE-78 py-cmdi-system]  (unconfirmed source; not gating)
        unresolved.py:6 in run_task
          line     5  source       command  -- function parameter, caller not in this file
@@ -689,7 +1037,7 @@ securecode: scanning 1 file(s)
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/unresolved.py --include-unresolved
+$ python -m src.cli.main scan demo/fixtures/python/unresolved.py --include-unresolved
 [CRIT] OS command injection  [CWE-78 py-cmdi-system]  (unconfirmed source)
        unresolved.py:6 in run_task
          line     5  source       command  -- function parameter, caller not in this file
@@ -707,21 +1055,21 @@ securecode: scanning 1 file(s)
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/cross_file/vulnerable --format json -o demo/evidence/cross-file.json
+$ python -m src.cli.main scan demo/fixtures/cross_file/vulnerable --format json -o demo/evidence/cross-file.json
 
 securecode: scanning 3 file(s)
 
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/cross_file/vulnerable --no-whole-program --format json -o demo/evidence/per-file.json
+$ python -m src.cli.main scan demo/fixtures/cross_file/vulnerable --no-whole-program --format json -o demo/evidence/per-file.json
 
 securecode: scanning 3 file(s)
 
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/cross_file/fixed
+$ python -m src.cli.main scan demo/fixtures/cross_file/fixed
 scanned     3 files, 18 lines in 0.00s
 findings    0
 gate        nothing at or above high -- passing
@@ -731,35 +1079,35 @@ securecode: scanning 3 file(s)
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format json -o demo/evidence/sql-report.json
+$ python -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format json -o demo/evidence/sql-report.json
 
 securecode: scanning 1 file(s)
 
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format sarif -o demo/evidence/sql-report.sarif
+$ python -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format sarif -o demo/evidence/sql-report.sarif
 
 securecode: scanning 1 file(s)
 
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format junit -o demo/evidence/sql-report.xml
+$ python -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format junit -o demo/evidence/sql-report.xml
 
 securecode: scanning 1 file(s)
 
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format gitlab -o demo/evidence/sql-report.gitlab.json
+$ python -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --format gitlab -o demo/evidence/sql-report.gitlab.json
 
 securecode: scanning 1 file(s)
 
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --write-baseline demo/evidence/baseline.json
+$ python -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --write-baseline demo/evidence/baseline.json
 [CRIT] SQL injection  [CWE-89 py-sqli]
        sql_vulnerable.py:8 in lookup_user
          line     6  source       input  -- Process stdin
@@ -779,7 +1127,7 @@ securecode: wrote 1 entries to demo/evidence/baseline.json
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --baseline demo/evidence/baseline.json --baseline-audit
+$ python -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --baseline demo/evidence/baseline.json --baseline-audit
 [CRIT] SQL injection  [CWE-89 py-sqli]  (baselined; not gating)
        sql_vulnerable.py:8 in lookup_user
          line     6  source       input  -- Process stdin
@@ -801,7 +1149,7 @@ securecode: baseline covered 1 finding(s)
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan <project>\demo\workspace\renamed_sql.py --baseline demo/evidence/baseline.json --baseline-audit
+$ python -m src.cli.main scan <project>\demo\workspace\renamed_sql.py --baseline demo/evidence/baseline.json --baseline-audit
 [CRIT] SQL injection  [CWE-89 py-sqli]  (baselined; not gating)
        renamed_sql.py:10 in lookup_user
          line     8  source       input  -- Process stdin
@@ -823,21 +1171,21 @@ securecode: baseline covered 1 finding(s)
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan <project>\demo\workspace\parse_error.py --format json -o demo/evidence/cli-parse-error.json
+$ python -m src.cli.main scan <project>\demo\workspace\parse_error.py --format json -o demo/evidence/cli-parse-error.json
 
 securecode: scanning 1 file(s)
 
 exit: 0; expected: 0
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/workspace/no-such-file.py
+$ python -m src.cli.main scan demo/workspace/no-such-file.py
 
 securecode: C:\Users\rachi\DevSecOps\demo\workspace\no-such-file.py: no such file or directory
 
 exit: 2; expected: 2
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --baseline demo/workspace/no-such-baseline.json
+$ python -m src.cli.main scan demo/fixtures/python/sql_vulnerable.py --baseline demo/workspace/no-such-baseline.json
 
 securecode: scanning 1 file(s)
 securecode: [Errno 2] No such file or directory: 'demo/workspace/no-such-baseline.json'
@@ -845,26 +1193,26 @@ securecode: [Errno 2] No such file or directory: 'demo/workspace/no-such-baselin
 exit: 2; expected: 2
 
 
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan demo/fixtures/python/secret_literal.py --format json -o demo/evidence/cli-secret.json
-
-securecode: scanning 1 file(s)
-
-exit: 0; expected: 0
-
-
-$ <project>\.venv\Scripts\python.exe -m src.cli.main scan <project>\demo\workspace\diff-repo --diff-base HEAD --format json -o demo/evidence/diff-report.json
+$ python -m src.cli.main scan demo/fixtures/python/secret_literal.py --format json -o demo/evidence/cli-secret.json --no-dependencies
 
 securecode: scanning 1 file(s)
 
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m pytest <project>\demo\workspace\test_generated_closure.py -q
+$ python -m src.cli.main scan <project>\demo\workspace\diff-repo --diff-base HEAD --format json -o demo/evidence/diff-report.json
+
+securecode: scanning 1 file(s)
+
+exit: 1; expected: 1
+
+
+$ python -m pytest <project>\demo\workspace\test_generated_closure.py -q
 ============================= test session starts =============================
 platform win32 -- Python 3.13.1, pytest-9.0.3, pluggy-1.6.0
 rootdir: C:\Users\rachi\DevSecOps
 configfile: pyproject.toml
-plugins: anyio-4.13.0, asyncio-1.3.0
+plugins: anyio-4.9.0, asyncio-1.3.0, cov-7.1.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
 collected 2 items
 
@@ -878,24 +1226,24 @@ E   AssertionError: unfixed flow still reported: input -> cursor.execute (line 8
 E   assert not [TaintFinding(rule_id='py-sqli', cwe='CWE-89', category='injection', severity=<Severity.CRITICAL: 'critical'>, title='...a and must not alter SQL structure.', confidence=1.0, sanitizers_seen=[], unresolved_source=False, suppressed_by=None)]
 =========================== short test summary info ===========================
 FAILED demo/workspace/test_generated_closure.py::test_cwe_89_cursor_execute_8_flow_is_closed
-======================== 1 failed, 1 skipped in 0.13s =========================
+======================== 1 failed, 1 skipped in 0.28s =========================
 
 
 exit: 1; expected: 1
 
 
-$ <project>\.venv\Scripts\python.exe -m pytest <project>\demo\workspace\test_generated_closure.py -q
+$ python -m pytest <project>\demo\workspace\test_generated_closure.py -q
 ============================= test session starts =============================
 platform win32 -- Python 3.13.1, pytest-9.0.3, pluggy-1.6.0
 rootdir: C:\Users\rachi\DevSecOps
 configfile: pyproject.toml
-plugins: anyio-4.13.0, asyncio-1.3.0
+plugins: anyio-4.9.0, asyncio-1.3.0, cov-7.1.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
 collected 2 items
 
 demo\workspace\test_generated_closure.py .s                              [100%]
 
-======================== 1 passed, 1 skipped in 0.05s =========================
+======================== 1 passed, 1 skipped in 0.08s =========================
 
 
 exit: 0; expected: 0

@@ -102,7 +102,7 @@ arbitrary repo URL/branch endpoint exists. Use the actual decorated routes above
 
 ## Test map
 
-The verified suite contains 436 tests. Main groups cover Python/JS taint,
+The verified suite contains 478 tests. Main groups cover Python/JS taint,
 cross-file resolution and methods, rule coverage and known misses, parse failures,
 normalization, secret literals, remediation, generated tests, dependency handling,
 API contracts/history/grouping, model orchestration with fake transports,

@@ -5,7 +5,7 @@
     "file_path": "demo/fixtures/python/command_vulnerable.py"
   },
   "response": {
-    "scan_id": "a2140eff-35e7-4f8b-bd00-25195087fb48",
+    "scan_id": "a23a1bb0-fdbc-4b3f-8970-e94348f4e840",
     "file_path": "demo/fixtures/python/command_vulnerable.py",
     "language": "python",
     "findings": [
@@ -108,13 +108,13 @@
         "confidence": 0.9
       }
     ],
-    "scan_time_ms": 5.33670000731945,
+    "scan_time_ms": 1.7699999998512794,
     "lines_scanned": 11,
     "has_issues": true,
     "functions_analyzed": 2,
     "parse_ok": true,
     "error": null,
     "suppressed": 0,
-    "scanned_at": "2026-10-16T08:19:54.011769"
+    "scanned_at": "2026-12-21T20:45:11.902190"
   }
 }

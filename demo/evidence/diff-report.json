@@ -5,8 +5,8 @@
   },
   "root": "C:\\Users\\rachi\\DevSecOps\\demo\\workspace\\diff-repo",
   "mode": "engine",
-  "started_at": "2026-10-16T02:49:59.182871+00:00",
-  "duration_seconds": 0.003,
+  "started_at": "2026-12-21T15:15:19.811737+00:00",
+  "duration_seconds": 0.002,
   "command_line": "securecode scan C:\\Users\\rachi\\DevSecOps\\demo\\workspace\\diff-repo --diff-base HEAD --format json -o demo/evidence/diff-report.json",
   "scope": {
     "files_scanned": 1,
@@ -26,6 +26,7 @@
     "suppressed_by_sanitizer": 0
   },
   "llm": null,
+  "dependencies": null,
   "warnings": [],
   "findings": [
     {

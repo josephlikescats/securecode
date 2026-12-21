@@ -79,7 +79,15 @@ def main() -> int:
                         0, "rule catalogue")
     rules = json.loads(catalogue.stdout)
     save("rule-catalog.json", rules)
-    check("29 unique sink rules", len(rules) == 29, len(rules))
+    # Deliberately not a fixed number. The catalogue is meant to grow -- it went
+    # 29 -> 41 on 20 December -- and a rehearsal that fails because the tool got
+    # better teaches the team to ignore a red check. Assert the shape instead:
+    # every rule unique, every one carrying the fields a finding is built from.
+    ids = [r["id"] for r in rules]
+    complete = all(r.get("cwe") and r.get("patterns") and r.get("argument_indices") is not None
+                   for r in rules)
+    check(f"{len(rules)} sink rules, all unique and complete",
+          len(ids) == len(set(ids)) and complete and len(rules) >= 29, len(rules))
     # Explicitly clear only this rehearsal's dedicated database.
     scan_history.clear()
     with TestClient(app) as client:
@@ -186,8 +194,16 @@ def main() -> int:
     check("CLI zero still carries parse error", bool(bad_report["scope"]["files_with_errors"]))
     cli(["scan", "demo/workspace/no-such-file.py"], 2, "missing target is scan error")
     cli(["scan", sql_path, "--baseline", "demo/workspace/no-such-baseline.json"], 2, "missing baseline is scan error")
-    # Secrets are an API wrapper feature, not wired into the CLI runner.
-    cli(["scan", "demo/fixtures/python/secret_literal.py", "--format", "json", "-o", "demo/evidence/cli-secret.json"], 0, "CLI currently omits literal secrets")
+    # Secrets were an API-only feature until 20 December; they now run in the CLI
+    # too, so this asserts the new behaviour. A committed credential is CWE-798 at
+    # critical, which gates: the expected exit code is 1, not 0.
+    cli(["scan", "demo/fixtures/python/secret_literal.py", "--format", "json",
+         "-o", "demo/evidence/cli-secret.json", "--no-dependencies"], 1,
+        "CLI reports literal secrets and gates on them")
+    secret_report = json.loads((EVIDENCE / "cli-secret.json").read_text(encoding="utf-8"))
+    check("CLI secret finding is CWE-798",
+          any(f["cwe"] == "CWE-798" for f in secret_report["findings"]),
+          [f["cwe"] for f in secret_report["findings"]])
     # Isolated git repository demonstrates --diff-base without editing this project's history.
     diff_repo = WORKSPACE / "diff-repo"
     diff_repo.mkdir(exist_ok=True)

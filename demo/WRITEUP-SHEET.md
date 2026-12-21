@@ -24,7 +24,7 @@ dangerous call from a mention of one, and cannot tell a repaired call from an
 unrepaired one, so their output is either noisy or wrong. We present SecureCode,
 a static analyser that parses Python with the standard-library AST and
 JavaScript, TypeScript and TSX with tree-sitter, then propagates taint from 11
-source rules to 29 sink rules across 11 CWE classes, tracking which *argument*
+source rules to 41 sink rules across 12 CWE classes, tracking which *argument*
 of a call the untrusted value reaches. That distinction lets the analyser report
 a parameterised query as safe while the dangerous call itself remains present.
 Findings carry the full source-to-sink path and are emitted as SARIF, JUnit and
@@ -91,18 +91,35 @@ including a structural diagnosis of why that identifier fails.
 
 | Measure | Value |
 | --- | --- |
-| Sink rules / CWE classes | 29 / 11 |
+| Sink rules / CWE classes | 41 / 12 (29 builtin, 9 authored, 3 CodeQL MaD) |
 | Languages | Python, JavaScript, TypeScript, TSX |
-| Tests passing | 436 |
+| Tests passing | 478 |
 | Self-scan of this project | 75 files, 17,824 lines, 2.5 s |
 | Study corpus | 39 repositories, 19,339 files, 109 qualifying cases |
 | Matrix cells | 19,265 |
+| Detection recall, 39 real CVEs | 35.9% finding in a changed file; 17.9% CWE match; 12.8% confirmed |
+| Confirmed false positives, 38 project files | 0 of 22 findings |
 | Shipped identifier changed by a non-fixing edit | 78.05% |
 | Same, with all four location-bearing fields removed | 0.0% |
 
 Removing any **single** field left churn unchanged at 78.05%; only removing all
 four together reduced it to zero. The sink's line number reaches the identifier
 through four independent routes, so the instability is over-determined.
+
+Detection recall was measured separately, by checking out each of the 39
+repositories at the parent of its official fix commit and asking whether the
+scanner reported anything in a file that commit changed. It did for 14 of 39
+(35.9%); the advisory's weakness class matched in 7 (17.9%); the finding was
+confirmed rather than unresolved, and so would have failed a build, in 5 (12.8%).
+
+Growing the catalogue from 29 rules to 41 and re-running the measurement isolated
+the binding constraint. Path traversal improved from 55.6% to 66.7%. Cross-site
+scripting, the largest class in the corpus and the target of the newly authored
+jQuery, Angular and Django rules, did not move at all: those flows pass through a
+framework's rendering path and expose no named call for a sink rule to match.
+Whole-program analysis, measured on the same corpus, produced zero additional
+findings at 1.9x the runtime. The ceiling is catalogue breadth, not analysis depth,
+and that is a measured conclusion rather than an assumption.
 
 Study figures are pinned to engine revision `226114a` (re-run 18 December 2026).
 The matrix was first run at `ac5e93d`; a subsequent method-call fix moved 46
@@ -162,7 +179,7 @@ five boxes left to right, with two feeding in from below:
  source files -> parse (ast / tree-sitter) -> TAINT ANALYSIS -> ScanReport -> gate -> SARIF
                                                     ^                           |     JSON/JUnit
                                               rule catalogue                    +---> exit 1
-                                           (29 sinks, 11 sources,
+                                           (41 sinks, 11 sources,
                                              12 sanitisers)
 
         entry points: CLI / CI / FastAPI / React      [optional model layer -- never gates]

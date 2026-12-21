@@ -1,8 +1,9 @@
 # SecureCode: explanation and demo kit
 
-Prepared from the actual repository on **11 October 2026**, revision
-`226114afe7898887bb45560091a9b102ee17cbf8`. This folder explains the current
+Prepared from the actual repository on **11 October 2026** and re-verified on
+**21 December 2026** at revision `b2031a1`. This folder explains the current
 implementation, including places where older project documentation overstates it.
+See `evidence/VALIDATION.md` for what was re-run and what was not.
 
 **Your one-sentence explanation:** SecureCode statically follows untrusted
 values through Python and JavaScript/TypeScript code to known dangerous operations,
@@ -19,7 +20,7 @@ demonstration.
 | --- | --- | --- |
 | **Study guide** | [learner/index.html](learner/index.html) | Learning the whole system from zero. 18 modules, a step-through flow tracer, a text-search-versus-parse-tree comparison, and 24 cross-question drills with progress tracking. Open it in a browser. |
 | **One-sheet write-up** | [WRITEUP-SHEET.md](WRITEUP-SHEET.md) | Title, abstract, introduction, methodology, results, conclusion and the diagram, sized for a single side. |
-| **Code learner** | [codelearner/SecureCode-Code-Learner.zip](codelearner/SecureCode-Code-Learner.zip) | Walking the source itself: 294 units across 15 files, in teaching order, with the real code and a written explanation on the ones that carry the ideas. Contains an .exe and a standalone .html. |
+| **Code learner** | [codelearner/SecureCode-Code-Learner.zip](codelearner/SecureCode-Code-Learner.zip) | Walking the source itself: 304 units across 15 files, in teaching order, with the real code and a written explanation on the ones that carry the ideas. Contains an .exe and a standalone .html. |
 | **Live GitHub demonstration** | [scenario/](scenario/) | Push a feature branch, watch the pipeline refuse it, fix it in one line, watch it pass. Runbook in the study guide, module 11. |
 
 The CI workflow at `.github/workflows/security-scan.yml` now drives the real

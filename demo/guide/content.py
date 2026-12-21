@@ -122,10 +122,10 @@ def ch1():
         table([
             ["", "Detail"],
             ["Languages analysed", "Python, JavaScript, TypeScript, TSX/JSX"],
-            ["Dangerous operations", "29 sink rules across 11 weakness classes "
+            ["Dangerous operations", "41 sink rules across 12 weakness classes "
              "(15 Python, 14 JS/TS)"],
             ["Plus", "Hard-coded credentials, found in parsed string literals"],
-            ["Tests passing", "436 in the product suite; 60&ndash;61 scripted demo checks"],
+            ["Tests passing", "478 in the product suite; 60&ndash;61 scripted demo checks"],
             ["Needs the internet?", "No. Not for the engine, CLI, API or dashboard."],
             ["Needs an API key?", "No, unless you turn on the optional model layer."],
         ], [1.7 * inch, W - 1.7 * inch]),
@@ -844,7 +844,7 @@ def ch13():
              "Per-file function propagation only"],
             ["Method receivers (Python)", "<b>Implemented, tested</b>",
              "Constructor-based cases and the bound-method argument shift"],
-            ["Sink catalogue", "<b>29 rules, 11 CWEs</b>",
+            ["Sink catalogue", "<b>41 rules, 12 CWEs</b>",
              "Handwritten. Not all OWASP classes, not all framework sinks"],
             ["React HTML sink", "<b>Implemented, tested</b>",
              "<font face='Courier'>props.body</font> works; destructured "
@@ -965,7 +965,7 @@ def ch14():
             "demo kit deliberately adds vulnerable fixtures. Scan one fixture, or "
             "one cross-file directory, at a time.",
             "Do not count the rehearsal's ~61 scenario checks as unit tests. The "
-            "product suite is a separate 436 tests.",
+            "product suite is a separate 478 tests.",
             "Do not quote old headline study numbers as current measurements. "
             "Their source revision and case population differ from today's code.",
         ]),
@@ -1550,7 +1550,7 @@ def ch19():
           "parser coverage and the deployment templates all need work before "
           "hosted multi-user use.\""),
         H2("\"What performance or accuracy numbers can you claim?\""),
-        P("\"436 backend tests pass, the frontend builds, and the demo rehearsal "
+        P("\"478 backend tests pass, the frontend builds, and the demo rehearsal "
           "checks pass. Timing in a response is that run's measurement. These are "
           "<i>not</i> precision and recall, not runtime exploit coverage, not an "
           "MTTR improvement and not a model-quality measurement. Claiming those "

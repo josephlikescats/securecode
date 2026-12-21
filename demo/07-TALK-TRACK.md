@@ -93,7 +93,7 @@ This is an outline to build slides from, not a generated PowerPoint deck.
 | 7. CI policy | Exit 1/0, SARIF, baseline | Finding vs policy vs identity |
 | 8. Verification | Generated test and oracle verdicts | Analyzer closure vs runtime proof |
 | 9. Research | Transformation pipeline | Churn, correspondence, ablations and provenance |
-| 10. Validation and limits | 436 tests, build, rehearsal record | Honest capabilities and next steps |
+| 10. Validation and limits | 478 tests, build, measured recall on 39 CVEs | Honest capabilities and next steps |
 
 ## Study plan before your presentation
 

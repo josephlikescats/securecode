@@ -156,11 +156,13 @@ multi-user use. CORS is a browser access policy, not authentication."
 "The detector's finding construction avoids carrying the credential in some
 metadata, but the API wrapper includes the raw source-line snippet and the legacy
 contract can copy it. I use a fabricated unit-test value in the demo. End-to-end
-redaction is a remaining gap; the CLI omits the secret family entirely today."
+redaction is a remaining gap. The CLI does now run the secret detector -- that was
+wired in on 20 December, along with dependency advisories -- so the omission I would
+have described here no longer applies. The leak risk is in the API snippet field."
 
 ## What performance/accuracy numbers can you claim?
 
-"The local backend suite passed 436 tests, the frontend built, and the demo
+"The local backend suite passed 478 tests, the frontend built, and the demo
 rehearsal checks passed. Timing shown in an individual response is that run's
 measurement. These are not precision/recall, runtime exploit coverage, MTTR
 improvement, or live-model quality measurements. I would need a labeled,
@@ -180,3 +182,58 @@ consistent across CLI/API/UI. Then strengthen framework sink coverage, JS module
 resolution, source modeling and regression verification. For hosted use add
 authentication, job isolation and durable storage, and correct the packaging and
 deployment files. Evaluate a live model separately with measured outcomes."
+
+## How good is the detector, actually? Give me a number
+
+"35.9 per cent. We took 39 open-source projects with published CVEs, checked each
+one out at the commit just before its official fix, and asked whether we reported
+anything in a file that fix went on to change. We did in 14 of the 39. In 7 the
+weakness class we named matched the advisory, and in 5 the finding was confirmed
+rather than unresolved, so a build would actually have failed. Those are the three
+numbers, weakest to strongest: 35.9, 17.9, 12.8 per cent.
+
+I would rather give you that than a precision figure, because we also measured
+what we get wrong: on 38 files of our own source the engine reports 22 findings
+and zero of them are confirmed false positives, but 38 files is too small a sample
+to publish a precision number from, so we do not."
+
+## Why is recall only a third? What is actually stopping it?
+
+"The catalogue, not the analysis. We tested that rather than assuming it. We grew
+the sink catalogue from 29 rules to 41 and re-ran the whole measurement: path
+traversal went from 55.6 to 66.7 per cent, and cross-site scripting -- the largest
+class in the corpus, and the one we had written jQuery, Angular and Django rules
+specifically for -- moved by nothing at all. Zero points.
+
+That tells us where the limit is. Those XSS flows run through a framework's own
+rendering path, so there is no named call for a sink rule to match. Separately we
+read the 32 cases we missed: 14 have no source we recognise in the changed file,
+and at least one, flask-admin CVE-2018-16516, is a weak-validator bug with no
+source-to-sink flow at all -- no taint engine of any design can express it.
+
+We also tested whether depth would help: whole-program analysis found exactly zero
+additional findings at 1.9 times the runtime. So the honest answer is that breadth
+of the catalogue is the ceiling, and we can show the measurement either way."
+
+## Where did the extra rules come from? Is that your own work?
+
+"Nine of the 41 we wrote by hand. Three are imported from CodeQL's Models-as-Data
+files, which are MIT licensed, and they are credited in `NOTICE` at the repository
+root. `securecode rules` prints an `origin` column so you can see which is which.
+
+We also evaluated Semgrep's rule set and did not use it. Its licence permits
+internal use but forbids redistributing the rules or any portion of them, and our
+repository is public, so importing them would have been a licence violation. That
+decision is recorded in `NOTICE` too, because the absence of something is not
+self-evident from a file listing."
+
+## What happens if the scanner cannot do its job?
+
+"It exits 2 and the gate prints `VOID` instead of passing. That matters more than
+it sounds: before 20 December, if the JavaScript parser was not installed, we
+scanned the Python, found nothing, and exited 0 -- a green build on a repository
+we had barely read. We found that by noticing our own recall number fall when only
+the scoring changed. Now a language we cannot parse voids the whole result.
+
+A file that will not parse because the project's own source is broken is a
+different thing, and is reported as not analysed rather than failing the build."

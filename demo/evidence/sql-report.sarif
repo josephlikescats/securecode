@@ -60,6 +60,31 @@
               }
             },
             {
+              "id": "js-cmdi-shell-option",
+              "name": "JsCmdiShellOption",
+              "shortDescription": {
+                "text": "Command injection via spawn with a shell"
+              },
+              "fullDescription": {
+                "text": "An argument vector is safe; a shell string is not."
+              },
+              "help": {
+                "text": "An argument vector is safe; a shell string is not.\n\nReported when untrusted input reaches argument 0 of a call matching child_process.spawn, child_process.spawnSync, cp.spawn, cp.spawnSync. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-78",
+                  "injection"
+                ],
+                "precision": "medium",
+                "security-severity": "9.0"
+              }
+            },
+            {
               "id": "js-code-exec",
               "name": "JsCodeExec",
               "shortDescription": {
@@ -285,6 +310,31 @@
               }
             },
             {
+              "id": "js-xss-angular-trust",
+              "name": "JsXssAngularTrust",
+              "shortDescription": {
+                "text": "Cross-site scripting via an explicit sanitiser bypass"
+              },
+              "fullDescription": {
+                "text": "A sanitiser bypass must never receive untrusted input -- that is the whole point of the bypass."
+              },
+              "help": {
+                "text": "A sanitiser bypass must never receive untrusted input -- that is the whole point of the bypass.\n\nReported when untrusted input reaches argument 0 of a call matching *.trustAsHtml, *.trustAsJs, *.trustAsResourceUrl, *.bypassSecurityTrustHtml and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-79",
+                  "xss"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
               "id": "js-xss-dom",
               "name": "JsXssDom",
               "shortDescription": {
@@ -306,6 +356,31 @@
                   "xss"
                 ],
                 "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "js-xss-jquery-html",
+              "name": "JsXssJqueryHtml",
+              "shortDescription": {
+                "text": "Cross-site scripting via jQuery HTML insertion"
+              },
+              "fullDescription": {
+                "text": "Untrusted input must not be parsed as HTML. Use .text() instead of .html()."
+              },
+              "help": {
+                "text": "Untrusted input must not be parsed as HTML. Use .text() instead of .html().\n\nReported when untrusted input reaches argument 0 of a call matching *.html, *.wrap, *.wrapAll, *.wrapInner. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-79",
+                  "xss"
+                ],
+                "precision": "medium",
                 "security-severity": "7.0"
               }
             },
@@ -357,6 +432,81 @@
                 ],
                 "precision": "high",
                 "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "mad-mongodb-sink",
+              "name": "MadMongodbSink",
+              "shortDescription": {
+                "text": "NoSQL injection"
+              },
+              "fullDescription": {
+                "text": "A query document must not be built from untrusted input."
+              },
+              "help": {
+                "text": "A query document must not be built from untrusted input.\n\nReported when untrusted input reaches argument 0 of a call matching *.$where, *.aggregate, *.and, *.countDocuments and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-943",
+                  "injection"
+                ],
+                "precision": "medium",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "mad-request-forgery",
+              "name": "MadRequestForgery",
+              "shortDescription": {
+                "text": "Server-side request forgery"
+              },
+              "fullDescription": {
+                "text": "A request target must not be chosen by untrusted input."
+              },
+              "help": {
+                "text": "A request target must not be chosen by untrusted input.\n\nReported when untrusted input reaches argument 0 of a call matching *.append_block_from_url, *.download_blob_from_url, *.from_blob_url, *.from_container_url and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-918",
+                  "ssrf"
+                ],
+                "precision": "medium",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "mad-sql-injection",
+              "name": "MadSqlInjection",
+              "shortDescription": {
+                "text": "SQL injection"
+              },
+              "fullDescription": {
+                "text": "Query text must not be built from untrusted input."
+              },
+              "help": {
+                "text": "Query text must not be built from untrusted input.\n\nReported when untrusted input reaches argument 0 of a call matching *.asIs, *.batchUpdate, *.literal. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-89",
+                  "injection"
+                ],
+                "precision": "medium",
+                "security-severity": "9.0"
               }
             },
             {
@@ -435,6 +585,31 @@
               }
             },
             {
+              "id": "py-cmdi-task-runners",
+              "name": "PyCmdiTaskRunners",
+              "shortDescription": {
+                "text": "Command injection via a task runner or process spawn"
+              },
+              "fullDescription": {
+                "text": "A command must not be assembled from untrusted input."
+              },
+              "help": {
+                "text": "A command must not be assembled from untrusted input.\n\nReported when untrusted input reaches argument 0 of a call matching invoke.run, fabric.api.run, fabric.api.local, fabric.api.sudo and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-78",
+                  "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
               "id": "py-code-exec",
               "name": "PyCodeExec",
               "shortDescription": {
@@ -454,6 +629,31 @@
                   "security",
                   "external/cwe/cwe-95",
                   "injection"
+                ],
+                "precision": "high",
+                "security-severity": "9.0"
+              }
+            },
+            {
+              "id": "py-deser-unsafe-load",
+              "name": "PyDeserUnsafeLoad",
+              "shortDescription": {
+                "text": "Deserialization of untrusted data"
+              },
+              "fullDescription": {
+                "text": "These loaders can construct arbitrary objects, which means arbitrary code."
+              },
+              "help": {
+                "text": "These loaders can construct arbitrary objects, which means arbitrary code.\n\nReported when untrusted input reaches argument 0 of a call matching yaml.unsafe_load, yaml.full_load, torch.load, joblib.load and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-502",
+                  "deserialization"
                 ],
                 "precision": "high",
                 "security-severity": "9.0"
@@ -535,6 +735,31 @@
               }
             },
             {
+              "id": "py-path-traversal-extra",
+              "name": "PyPathTraversalExtra",
+              "shortDescription": {
+                "text": "Path traversal"
+              },
+              "fullDescription": {
+                "text": "A path built from untrusted input must be confined to an intended directory."
+              },
+              "help": {
+                "text": "A path built from untrusted input must be confined to an intended directory.\n\nReported when untrusted input reaches argument 0 of a call matching send_from_directory, flask.send_from_directory, aiofiles.open, os.scandir and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-22",
+                  "path"
+                ],
+                "precision": "medium",
+                "security-severity": "7.0"
+              }
+            },
+            {
               "id": "py-path-write",
               "name": "PyPathWrite",
               "shortDescription": {
@@ -610,6 +835,31 @@
               }
             },
             {
+              "id": "py-sqli-raw-extra",
+              "name": "PySqliRawExtra",
+              "shortDescription": {
+                "text": "SQL injection via a raw-SQL escape hatch"
+              },
+              "fullDescription": {
+                "text": "Use bound parameters. String concatenation into SQL is never safe."
+              },
+              "help": {
+                "text": "Use bound parameters. String concatenation into SQL is never safe.\n\nReported when untrusted input reaches argument 0 of a call matching *.exec_driver_sql, *.extra, RawSQL, django.db.models.RawSQL and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-89",
+                  "injection"
+                ],
+                "precision": "medium",
+                "security-severity": "9.0"
+              }
+            },
+            {
               "id": "py-ssrf",
               "name": "PySsrf",
               "shortDescription": {
@@ -631,6 +881,31 @@
                   "ssrf"
                 ],
                 "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-ssrf-clients",
+              "name": "PySsrfClients",
+              "shortDescription": {
+                "text": "Server-side request forgery"
+              },
+              "fullDescription": {
+                "text": "A request target must not be chosen by untrusted input."
+              },
+              "help": {
+                "text": "A request target must not be chosen by untrusted input.\n\nReported when untrusted input reaches argument 0 of a call matching requests.request, requests.head, requests.patch, requests.options and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-918",
+                  "ssrf"
+                ],
+                "precision": "medium",
                 "security-severity": "7.0"
               }
             },
@@ -670,6 +945,31 @@
               },
               "help": {
                 "text": "Untrusted input must be escaped before reaching an HTML sink.\n\nReported when untrusted input reaches argument 0 of a call matching flask.Markup, markupsafe.Markup, Markup, render_template_string and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "external/cwe/cwe-79",
+                  "xss"
+                ],
+                "precision": "high",
+                "security-severity": "7.0"
+              }
+            },
+            {
+              "id": "py-xss-django-safe",
+              "name": "PyXssDjangoSafe",
+              "shortDescription": {
+                "text": "Cross-site scripting via Django mark_safe"
+              },
+              "fullDescription": {
+                "text": "mark_safe asserts a string is already escaped. Untrusted input does not satisfy that."
+              },
+              "help": {
+                "text": "mark_safe asserts a string is already escaped. Untrusted input does not satisfy that.\n\nReported when untrusted input reaches argument 0 of a call matching mark_safe, django.utils.safestring.mark_safe, SafeString, django.utils.safestring.SafeString and others. A flow neutralised by a recognised sanitizer is suppressed rather than reported."
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -746,7 +1046,7 @@
         {
           "executionSuccessful": true,
           "commandLine": "securecode scan demo/fixtures/python/sql_vulnerable.py --format sarif -o demo/evidence/sql-report.sarif",
-          "startTimeUtc": "2026-10-16T02:49:56.541051+00:00",
+          "startTimeUtc": "2026-12-21T15:15:15.549270+00:00",
           "toolExecutionNotifications": []
         }
       ],
@@ -869,7 +1169,7 @@
             "sanitizersSeen": [],
             "provenance": "engine"
           },
-          "ruleIndex": 23
+          "ruleIndex": 32
         }
       ],
       "properties": {

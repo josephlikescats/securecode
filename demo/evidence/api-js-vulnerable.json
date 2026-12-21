@@ -5,7 +5,7 @@
     "file_path": "demo/fixtures/javascript/xss_vulnerable.js"
   },
   "response": {
-    "scan_id": "2735af4e-c3ac-4fa4-9da3-2276399614c2",
+    "scan_id": "a3161d66-2dc3-443b-98de-5ff1c5036f49",
     "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
     "language": "javascript",
     "findings": [
@@ -102,13 +102,13 @@
         "confidence": 0.9
       }
     ],
-    "scan_time_ms": 51.16010003257543,
+    "scan_time_ms": 10.208699999566306,
     "lines_scanned": 5,
     "has_issues": true,
     "functions_analyzed": 1,
     "parse_ok": true,
     "error": null,
     "suppressed": 0,
-    "scanned_at": "2026-10-16T08:19:54.085608"
+    "scanned_at": "2026-12-21T20:45:11.935697"
   }
 }

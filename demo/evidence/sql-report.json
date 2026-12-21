@@ -5,7 +5,7 @@
   },
   "root": "C:\\Users\\rachi\\DevSecOps\\demo\\fixtures\\python",
   "mode": "engine",
-  "started_at": "2026-10-16T02:49:56.310925+00:00",
+  "started_at": "2026-12-21T15:15:15.177033+00:00",
   "duration_seconds": 0.002,
   "command_line": "securecode scan demo/fixtures/python/sql_vulnerable.py --format json -o demo/evidence/sql-report.json",
   "scope": {
@@ -26,6 +26,7 @@
     "suppressed_by_sanitizer": 0
   },
   "llm": null,
+  "dependencies": null,
   "warnings": [],
   "findings": [
     {

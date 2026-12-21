@@ -10,7 +10,7 @@ security-product checklist. It is useful for rehearsing an honest presentation.
 | Python cross-file flows | Implemented/tested | CLI global summaries, not API uploads/GitHub scan |
 | JS/TS cross-file flows | Not implemented in global driver | Per-file function propagation only |
 | Selected Python methods | Implemented/tested | Receiver typing/shift supports modeled constructor-based cases |
-| Sink catalogue | 29 unique rules across 11 CWEs | Handwritten coverage, not all OWASP classes/framework sinks |
+| Sink catalogue | 41 unique rules across 12 CWEs (29 builtin, 9 authored, 3 CodeQL MaD) | Still the binding limit on recall -- see the measurement below |
 | React HTML sink | Implemented/tested | `props.body` case works; destructured parameters are a known miss |
 | Literal credential detection | Implemented in API wrapper | AST/CST literals; CLI omission and output-redaction gap |
 | Code paste/browser single upload | Implemented/tested through JSON path | Both store primary scan history |
@@ -26,7 +26,10 @@ security-product checklist. It is useful for rehearsing an honest presentation.
 | SQLite scan history | Implemented/tested | Primary JSON scans persisted, retained history capped |
 | Grouped findings | Implemented/tested | Historical deduplication; no resolved/open state reconciliation |
 | CLI severity gate | Implemented/tested | Baselines/unresolved/provenance affect eligibility |
-| Parse errors | Reported but gate incomplete | CLI invalid-only scan can exit 0; inspect errors |
+| Parse errors | Implemented/tested | A file that will not parse is reported as not analysed |
+| Missing parser | Implemented/tested | Gate prints `VOID` and exits **2**; it never passes a build it could not check |
+| Secret detection (CLI) | Implemented/tested | Wired into `scan` on 20 Dec; `--no-secrets` disables |
+| Dependency advisories (CLI) | Implemented/tested | OSV lookup over discovered manifests; `--no-dependencies` disables; says `NOT CHECKED` when unreachable |
 | CLI reports | Implemented/tested | Table, JSON, SARIF, JUnit, GitLab |
 | Baselines | Implemented/tested | Position-free identity, possible multiplicity, audit |
 | Diff-scoped scan | Implemented/tested | Changed selection including working-tree files, limited context |
@@ -86,7 +89,7 @@ security-product checklist. It is useful for rehearsing an honest presentation.
 6. Do not run broad repository scans expecting a clean gate after adding this
    kit: it intentionally adds vulnerable source fixtures.
 7. Do not count the automated rehearsal's 61 checks as 61 new product unit tests.
-   They are scenario/evidence checks; the independent product suite has 436 tests.
+   They are scenario/evidence checks; the independent product suite has 478 tests.
 8. Do not quote old headline study numbers as current measurements. Their stored
    source revision/hash and case population differ from current code.
 

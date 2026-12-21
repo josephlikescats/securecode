@@ -5,7 +5,7 @@
     "file_path": "demo/fixtures/python/sql_vulnerable.py"
   },
   "response": {
-    "scan_id": "e6111ec1-84fd-453e-b54e-0f5e7c8462da",
+    "scan_id": "06c88a6a-15f0-4977-b6e1-366f47023d42",
     "file_path": "demo/fixtures/python/sql_vulnerable.py",
     "language": "python",
     "findings": [
@@ -108,13 +108,13 @@
         "confidence": 0.9
       }
     ],
-    "scan_time_ms": 1.844200014602393,
+    "scan_time_ms": 1.5300000004572212,
     "lines_scanned": 8,
     "has_issues": true,
     "functions_analyzed": 1,
     "parse_ok": true,
     "error": null,
     "suppressed": 0,
-    "scanned_at": "2026-10-16T08:19:53.981882"
+    "scanned_at": "2026-12-21T20:45:11.879179"
   }
 }

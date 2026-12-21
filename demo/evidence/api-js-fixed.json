@@ -5,18 +5,18 @@
     "file_path": "demo/fixtures/javascript/xss_fixed.js"
   },
   "response": {
-    "scan_id": "9422f392-8504-4efe-aaed-057ff79489cd",
+    "scan_id": "844b3c36-1083-4344-aa49-49f6a04b4587",
     "file_path": "demo/fixtures/javascript/xss_fixed.js",
     "language": "javascript",
     "findings": [],
     "fingerprints": [],
-    "scan_time_ms": 0.9535000426694751,
+    "scan_time_ms": 0.9466000001339125,
     "lines_scanned": 5,
     "has_issues": false,
     "functions_analyzed": 1,
     "parse_ok": true,
     "error": null,
     "suppressed": 0,
-    "scanned_at": "2026-10-16T08:19:54.097645"
+    "scanned_at": "2026-12-21T20:45:11.946837"
   }
 }

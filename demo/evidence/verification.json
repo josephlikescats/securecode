@@ -1,6 +1,6 @@
 {
-  "verified_at": "2026-10-11 (client date; timezone database unavailable)",
-  "git_revision": "226114afe7898887bb45560091a9b102ee17cbf8",
+  "verified_at": "2026-12-21T23:15:22.669986+08:00",
+  "git_revision": "b2031a1f41773b5061bcd8f6bf2878c275e8d38b",
   "python": "3.13.1 (tags/v3.13.1:0671451, Dec  3 2024, 19:06:28) [MSC v.1942 64 bit (AMD64)]",
   "api_transport": "in-process TestClient; dedicated history DB",
   "model_calls": 0,
@@ -11,9 +11,9 @@
       "observed": 0
     },
     {
-      "name": "29 unique sink rules",
+      "name": "41 sink rules, all unique and complete",
       "passed": true,
-      "observed": 29
+      "observed": 41
     },
     {
       "name": "API health",
@@ -326,9 +326,16 @@
       "observed": 2
     },
     {
-      "name": "CLI currently omits literal secrets",
+      "name": "CLI reports literal secrets and gates on them",
       "passed": true,
-      "observed": 0
+      "observed": 1
+    },
+    {
+      "name": "CLI secret finding is CWE-798",
+      "passed": true,
+      "observed": [
+        "CWE-798"
+      ]
     },
     {
       "name": "diff-scoped gate",

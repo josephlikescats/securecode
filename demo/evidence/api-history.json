@@ -1,143 +1,143 @@
 {
   "scans": [
     {
-      "scan_id": "63b1f2f2-2f6a-4221-83b3-3b7030e67c79",
+      "scan_id": "70a12fa0-88a4-4669-bdcb-463541f64a2e",
       "file_path": "broken.py",
       "language": "python",
       "findings": 0,
       "lines_scanned": 2,
-      "scan_time_ms": 0.2865000278688967,
+      "scan_time_ms": 0.4122000000279513,
       "has_issues": false,
-      "scanned_at": "2026-10-16T08:19:54.201226",
+      "scanned_at": "2026-12-21T20:45:12.021456",
       "by_severity": {}
     },
     {
-      "scan_id": "b3cd08c3-6b18-465b-a01b-dd8e4124ecfd",
+      "scan_id": "84d1855d-faee-499c-a12f-3c862c292913",
       "file_path": "demo/fixtures/python/sql_sanitized.py",
       "language": "python",
       "findings": 0,
       "lines_scanned": 8,
-      "scan_time_ms": 1.4178999699652195,
+      "scan_time_ms": 1.8174999995608232,
       "has_issues": false,
-      "scanned_at": "2026-10-16T08:19:54.189164",
+      "scanned_at": "2026-12-21T20:45:12.010249",
       "by_severity": {}
     },
     {
-      "scan_id": "eb6da66d-163f-47f3-b531-5d0f348b0ad4",
+      "scan_id": "37da9490-5e4c-4311-9970-d36c2eec9bb6",
       "file_path": "demo/fixtures/python/secret_fixed.py",
       "language": "python",
       "findings": 0,
       "lines_scanned": 4,
-      "scan_time_ms": 0.4084000247530639,
+      "scan_time_ms": 0.5991999996695085,
       "has_issues": false,
-      "scanned_at": "2026-10-16T08:19:54.177136",
+      "scanned_at": "2026-12-21T20:45:12.000525",
       "by_severity": {}
     },
     {
-      "scan_id": "b6ac6633-23d5-4a26-8e35-c1de12fd358c",
+      "scan_id": "bef9f02b-a135-4a62-880f-b3a83ddc1882",
       "file_path": "demo/fixtures/python/secret_literal.py",
       "language": "python",
       "findings": 1,
       "lines_scanned": 3,
-      "scan_time_ms": 0.4228000179864466,
+      "scan_time_ms": 0.5276000001686043,
       "has_issues": true,
-      "scanned_at": "2026-10-16T08:19:54.164472",
+      "scanned_at": "2026-12-21T20:45:11.986759",
       "by_severity": {
         "high": 1
       }
     },
     {
-      "scan_id": "62c34fca-6c7e-4990-856f-97018769bb44",
+      "scan_id": "694f5301-41e4-4299-a87f-f906d6830aa9",
       "file_path": "demo/fixtures/react/xss_fixed.tsx",
       "language": "tsx",
       "findings": 0,
       "lines_scanned": 4,
-      "scan_time_ms": 0.6670000148005784,
+      "scan_time_ms": 0.8678999993207981,
       "has_issues": false,
-      "scanned_at": "2026-10-16T08:19:54.152750",
+      "scanned_at": "2026-12-21T20:45:11.975552",
       "by_severity": {}
     },
     {
-      "scan_id": "a22bab44-47fa-4051-8791-9ad35d123d24",
+      "scan_id": "70e0c047-58fd-41db-8a6b-4983b995d0d0",
       "file_path": "demo/fixtures/react/xss_vulnerable.tsx",
       "language": "tsx",
       "findings": 1,
       "lines_scanned": 4,
-      "scan_time_ms": 32.351700006984174,
+      "scan_time_ms": 5.964299999504874,
       "has_issues": true,
-      "scanned_at": "2026-10-16T08:19:54.140981",
+      "scanned_at": "2026-12-21T20:45:11.963926",
       "by_severity": {
         "high": 1
       }
     },
     {
-      "scan_id": "9422f392-8504-4efe-aaed-057ff79489cd",
+      "scan_id": "844b3c36-1083-4344-aa49-49f6a04b4587",
       "file_path": "demo/fixtures/javascript/xss_fixed.js",
       "language": "javascript",
       "findings": 0,
       "lines_scanned": 5,
-      "scan_time_ms": 0.9535000426694751,
+      "scan_time_ms": 0.9466000001339125,
       "has_issues": false,
-      "scanned_at": "2026-10-16T08:19:54.097645",
+      "scanned_at": "2026-12-21T20:45:11.946837",
       "by_severity": {}
     },
     {
-      "scan_id": "2735af4e-c3ac-4fa4-9da3-2276399614c2",
+      "scan_id": "a3161d66-2dc3-443b-98de-5ff1c5036f49",
       "file_path": "demo/fixtures/javascript/xss_vulnerable.js",
       "language": "javascript",
       "findings": 1,
       "lines_scanned": 5,
-      "scan_time_ms": 51.16010003257543,
+      "scan_time_ms": 10.208699999566306,
       "has_issues": true,
-      "scanned_at": "2026-10-16T08:19:54.085608",
+      "scanned_at": "2026-12-21T20:45:11.935697",
       "by_severity": {
         "high": 1
       }
     },
     {
-      "scan_id": "4fd45a75-a381-4563-83ab-b2f9f19b8925",
+      "scan_id": "92d40fe2-c604-4691-b48d-11555ce2b7f8",
       "file_path": "demo/fixtures/python/command_fixed.py",
       "language": "python",
       "findings": 0,
       "lines_scanned": 11,
-      "scan_time_ms": 1.846900035161525,
+      "scan_time_ms": 1.3816999999107793,
       "has_issues": false,
-      "scanned_at": "2026-10-16T08:19:54.022985",
+      "scanned_at": "2026-12-21T20:45:11.914589",
       "by_severity": {}
     },
     {
-      "scan_id": "a2140eff-35e7-4f8b-bd00-25195087fb48",
+      "scan_id": "a23a1bb0-fdbc-4b3f-8970-e94348f4e840",
       "file_path": "demo/fixtures/python/command_vulnerable.py",
       "language": "python",
       "findings": 1,
       "lines_scanned": 11,
-      "scan_time_ms": 5.33670000731945,
+      "scan_time_ms": 1.7699999998512794,
       "has_issues": true,
-      "scanned_at": "2026-10-16T08:19:54.011769",
+      "scanned_at": "2026-12-21T20:45:11.902190",
       "by_severity": {
         "critical": 1
       }
     },
     {
-      "scan_id": "0b2e80e2-baeb-4f70-b997-19d83226d466",
+      "scan_id": "b8dacb4f-7bf4-4737-ab6c-94dac1a0ee2d",
       "file_path": "demo/fixtures/python/sql_fixed.py",
       "language": "python",
       "findings": 0,
       "lines_scanned": 8,
-      "scan_time_ms": 1.6586999990977347,
+      "scan_time_ms": 1.2757000004057772,
       "has_issues": false,
-      "scanned_at": "2026-10-16T08:19:53.993252",
+      "scanned_at": "2026-12-21T20:45:11.888900",
       "by_severity": {}
     },
     {
-      "scan_id": "e6111ec1-84fd-453e-b54e-0f5e7c8462da",
+      "scan_id": "06c88a6a-15f0-4977-b6e1-366f47023d42",
       "file_path": "demo/fixtures/python/sql_vulnerable.py",
       "language": "python",
       "findings": 1,
       "lines_scanned": 8,
-      "scan_time_ms": 1.844200014602393,
+      "scan_time_ms": 1.5300000004572212,
       "has_issues": true,
-      "scanned_at": "2026-10-16T08:19:53.981882",
+      "scanned_at": "2026-12-21T20:45:11.879179",
       "by_severity": {
         "critical": 1
       }

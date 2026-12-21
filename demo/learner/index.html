@@ -233,9 +233,9 @@ details.drill.hard > summary::before { content: "!"; color: var(--crit); border-
         traces untrusted input to dangerous uses, and fails a build before the code is reviewed.
         This guide assumes you know nothing and ends with you able to defend every claim in it.</p>
       <div class="meta-row">
-        <span class="tag">29 sink rules</span>
-        <span class="tag">11 CWE classes</span>
-        <span class="tag">436 tests passing</span>
+        <span class="tag">41 sink rules</span>
+        <span class="tag">12 CWE classes</span>
+        <span class="tag">478 tests passing</span>
         <span class="tag">Python + JS/TS/TSX</span>
         <span class="tag">39-repo study corpus</span>
       </div>
@@ -645,7 +645,7 @@ details.drill.hard > summary::before { content: "!"; color: var(--crit); border-
             <g>
               <rect x="382" y="118" width="186" height="52" rx="7" fill="var(--surface)" stroke="var(--line)" stroke-dasharray="3 3"/>
               <text x="475" y="139" text-anchor="middle" fill="var(--ink)" font-size="12" font-weight="600">Rule catalogue</text>
-              <text x="475" y="156" text-anchor="middle" fill="var(--ink-faint)">29 sinks / 11 sources / 12 sanitisers</text>
+              <text x="475" y="156" text-anchor="middle" fill="var(--ink-faint)">41 sinks / 11 sources / 12 sanitisers</text>
             </g>
             <line x1="475" y1="114" x2="475" y2="96" stroke="var(--line)" stroke-width="1.5" marker-end="url(#ar)" color="var(--line)"/>
 
@@ -867,8 +867,63 @@ echo $LASTEXITCODE    # 0</pre>
     </section>
 
     <!-- ============ 14 ============ -->
+    <section id="m-recall">
+      <h2><span class="num">14</span> How good is it, measured on real CVEs</h2>
+      <div class="section-sub">Added 20 December 2026. This is the number you will be asked for</div>
+      <div class="prose">
+        <p>Everything else in this guide describes what the engine <em>does</em>. This
+        module is about how often it is <em>right</em>, measured the only way worth
+        defending: against vulnerabilities that really happened.</p>
+
+        <h3>The method, in one paragraph</h3>
+        <p>We take 39 open-source repositories, each with a published CVE. For each one we
+        check out the commit immediately <em>before</em> its official security fix, so the
+        vulnerability is definitely present. We scan it. Then we ask a question with no
+        room for interpretation: did we report anything in a file that the official fix
+        went on to change? There is no human judgement in the scoring &mdash; the fix
+        commit decides what counted.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Measure</th><th>Result</th><th>What it means</th></tr></thead>
+            <tbody>
+              <tr><td>Finding in a file the fix changed</td><td class="num">35.9%</td><td>14 of 39. We were looking in the right place.</td></tr>
+              <tr><td>Weakness class matches the advisory</td><td class="num">17.9%</td><td>7 of 39. We were looking in the right place <em>and</em> named the right bug.</td></tr>
+              <tr><td>Confirmed, would have failed the build</td><td class="num">12.8%</td><td>5 of 39. The strictest reading.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Why it is not higher &mdash; and how we know</h3>
+        <p>The instinct is to say the analysis is not deep enough. We tested that and it is
+        false. Whole-program analysis across module boundaries found <strong>zero</strong>
+        additional findings on the corpus, at 1.9&times; the runtime. Depth was not the
+        constraint.</p>
+        <p>The catalogue is. We grew it from 29 sink rules to 41 and re-ran the entire
+        measurement. Path traversal improved from 55.6% to 66.7%. Cross-site scripting,
+        the largest class in the corpus, and the class we had just written jQuery, Angular
+        and Django rules for, improved by <strong>0.0 points</strong>. Those flows pass
+        through a framework&rsquo;s own rendering path, where there is no named call for a
+        sink rule to match. That is a ceiling you cannot write your way out of one rule at
+        a time.</p>
+        <p>We also read all 32 misses by hand. Fourteen have no source we recognise in the
+        changed file. At least one, <code>flask-admin</code> CVE-2018-16516, is a
+        weak-validator bug &mdash; <code>is_safe_url</code> fails to reject a
+        <code>javascript:</code> URL &mdash; where no source-to-sink flow exists at all. No
+        taint engine of any design can express that defect. Saying so is not a weakness in
+        the answer; it is the answer.</p>
+
+        <div class="callout">
+          <strong>If you are pushed on precision rather than recall:</strong> on 38 files of
+          our own source the engine reports 22 findings and zero confirmed false positives.
+          Then say the honest part &mdash; 38 files is too small a sample to publish a
+          precision figure from, so we do not publish one.
+        </div>
+      </div>
+    </section>
+
     <section id="m-contrib">
-      <h2><span class="num">14</span> Contributions, with the evidence for each</h2>
+      <h2><span class="num">15</span> Contributions, with the evidence for each</h2>
       <div class="section-sub">The answer to "what is new in your project?"</div>
       <div class="prose">
         <p>Three claims. Each is a measurement, none is a claim to have invented a mechanism, and
@@ -950,19 +1005,21 @@ echo $LASTEXITCODE    # 0</pre>
           report that our own proposed repair lost to the baseline overall."
         </div>
       </div>
+      <div class="checkline"><input type="checkbox" id="ck-m-recall"><label for="ck-m-recall">I can give the 35.9% recall figure, its method, and why the catalogue is the ceiling</label></div>
       <div class="checkline"><input type="checkbox" id="ck-m-contrib"><label for="ck-m-contrib">I can state all three contributions and the honest fourth result</label></div>
     </section>
 
     <!-- ============ 14 ============ -->
     <section id="m-limits">
-      <h2><span class="num">15</span> What it cannot do</h2>
+      <h2><span class="num">16</span> What it cannot do</h2>
       <div class="section-sub">Volunteer these; they read as competence, not weakness</div>
       <div class="prose">
         <div class="table-wrap">
           <table>
             <thead><tr><th>Limit</th><th>Say this</th></tr></thead>
             <tbody>
-              <tr><td>Coverage is bounded by 29 hand-written sink rules</td><td>Measured: 0.8% of analysed summaries on one real app reach a known sink. Framework and ORM calls are not in the catalogue.</td></tr>
+              <tr><td>Coverage is bounded by the sink catalogue, now 41 rules</td><td><strong>Measured twice.</strong> On one real app only 0.8% of analysed summaries reach a known sink. And when we grew the catalogue from 29 rules to 41 and re-ran the CVE measurement, path traversal rose 11 points while cross-site scripting &mdash; the class we had just written three rules for &mdash; moved by <strong>zero</strong>. Framework rendering paths expose no named call to match.</td></tr>
+              <tr><td>Detection recall is 35.9%</td><td>On 39 real CVEs we reported something in a file the official fix changed in 14 of them; the advisory CWE matched in 7; 5 would have failed a build. Say the number before you are asked for it.</td></tr>
               <tr><td>Two languages only</td><td>Python and JavaScript/TypeScript. No Java, Go, C#, or Solidity.</td></tr>
               <tr><td>Validation guards are not interpreted</td><td>A finding protected only by <code>if x not in ALLOWED: return</code> is still reported. We over-report rather than miss.</td></tr>
               <tr><td>Containers are field-insensitive</td><td>Tainting <code>d["a"]</code> taints <code>d</code>.</td></tr>
@@ -986,7 +1043,7 @@ echo $LASTEXITCODE    # 0</pre>
 
     <!-- ============ 15 ============ -->
     <section id="m-numbers">
-      <h2><span class="num">16</span> Numbers to have ready</h2>
+      <h2><span class="num">17</span> Numbers to have ready</h2>
       <div class="section-sub">Every figure with where it came from</div>
       <div class="table-wrap">
         <table>
@@ -997,7 +1054,7 @@ echo $LASTEXITCODE    # 0</pre>
             <tr><td>CWE classes</td><td class="num">11</td><td>rule catalogue</td></tr>
             <tr><td>Source rules</td><td class="num">11</td><td>6 Python, 5 JavaScript</td></tr>
             <tr><td>Sanitiser rules</td><td class="num">12</td><td>6 Python, 6 JavaScript</td></tr>
-            <tr><td>Tests passing</td><td class="num">436</td><td><code>pytest tests/ -q</code></td></tr>
+            <tr><td>Tests passing</td><td class="num">478</td><td><code>pytest tests/ -q</code></td></tr>
             <tr><td>&mdash; of which cover the model layer</td><td class="num">31</td><td>transport replaced, no network</td></tr>
             <tr><td>Repo self-scan</td><td class="num">2.5s</td><td>75 files, 17,824 lines, gate passes</td></tr>
             <tr><td>Study corpus</td><td class="num">39</td><td>21 PyPI, 18 npm</td></tr>
@@ -1025,7 +1082,7 @@ echo $LASTEXITCODE    # 0</pre>
 
     <!-- ============ 16 ============ -->
     <section id="m-drills">
-      <h2><span class="num">17</span> Cross-question drills</h2>
+      <h2><span class="num">18</span> Cross-question drills</h2>
       <div class="section-sub">Answer out loud before opening each one</div>
       <div class="prose" style="margin-bottom:16px">
         <p>Marked <strong>!</strong> are the ones designed to catch you out. Rehearse those twice.</p>
@@ -1036,7 +1093,7 @@ echo $LASTEXITCODE    # 0</pre>
 
     <!-- ============ 17 ============ -->
     <section id="m-writeup">
-      <h2><span class="num">18</span> The one-sheet write-up</h2>
+      <h2><span class="num">19</span> The one-sheet write-up</h2>
       <div class="section-sub">Title, abstract, introduction, methodology, conclusion</div>
       <div class="prose">
         <div class="card">
@@ -1052,7 +1109,7 @@ echo $LASTEXITCODE    # 0</pre>
             mention of one, and cannot tell a repaired call from an unrepaired one, so their output is
             either noisy or wrong. We present SecureCode, a static analyser that parses Python with
             the standard-library AST and JavaScript, TypeScript and TSX with tree-sitter, then
-            propagates taint from 11 source rules to 29 sink rules across 11 CWE classes, tracking
+            propagates taint from 11 source rules to 41 sink rules across 12 CWE classes, tracking
             which <em>argument</em> of a call the untrusted value reaches. That distinction lets the
             analyser report a parameterised query as safe while the dangerous call remains present.
             Findings carry the full source-to-sink path and are emitted as SARIF, JUnit and JSON, so a
@@ -1117,7 +1174,7 @@ echo $LASTEXITCODE    # 0</pre>
 
     <!-- ============ 18 ============ -->
     <section id="m-team">
-      <h2><span class="num">19</span> Splitting it across the team</h2>
+      <h2><span class="num">20</span> Splitting it across the team</h2>
       <div class="section-sub">Everyone owns a part, and the seams</div>
       <div class="prose">
         <p>The brief says divide equally and leave nobody out. Four parts, each about three minutes,
@@ -1171,6 +1228,7 @@ const SECTIONS = [
   ["m-ci", "Live demonstration"],
   ["m-model", "Model layer"],
   ["m-study", "Stability study"],
+  ["m-recall", "Measured recall"],
   ["m-contrib", "Contributions"],
   ["m-limits", "Limits"],
   ["m-numbers", "Numbers"],
@@ -1314,8 +1372,12 @@ document.getElementById("trace-reset").addEventListener("click", () => {
   state.traceStep = 0; renderTrace(); save();
 });
 
-/* ---------- module 16: drills ---------- */
+/* ---------- module 18: drills ---------- */
 const DRILLS = [
+  ["How good is it? Give me one number.", "35.9%. On 39 real CVEs we reported something in a file the official fix changed in 14 of them. Stricter readings: 17.9% matched the advisory's weakness class, 12.8% were confirmed and would have failed a build. The fix commit did the scoring, not us.", "hard"],
+  ["Only a third? That is not very good.", "It is the honest number, and we measured why. Not depth &mdash; whole-program analysis found zero extra findings at 1.9&times; the runtime. The catalogue. We grew it 29 &rarr; 41 rules and re-ran: path traversal rose 11 points, cross-site scripting moved by zero, because those flows go through a framework's rendering path with no named call to match. One miss, flask-admin CVE-2018-16516, is a weak-validator bug with no data flow at all &mdash; no taint engine can express it.", "hard"],
+  ["What is your false positive rate?", "On 38 files of our own source: 22 findings, zero confirmed false positives. Then the honest part &mdash; 38 files is too small a sample to publish a precision figure from, so we do not publish one.", "hard"],
+  ["Did you write all the rules yourselves?", "Nine of the 41 by hand, 29 built in, and 3 imported from CodeQL's Models-as-Data files, which are MIT licensed and credited in NOTICE. <code>securecode rules</code> shows an origin column. We also evaluated Semgrep's rules and did not use them: that licence forbids redistributing the rules, and our repository is public.", "detail"],
   ["Why not just use a regular expression?", "A regex cannot tell a call from a mention. In module 02 the same pattern flags a comment, a string literal and a log message. It also cannot tell <code>execute(concat)</code> from <code>execute(sql, params)</code>, so it either misses every fix or flags fixed code forever. We parse instead, so the grammar decides what is a call.", "core"],
   ["What exactly is taint analysis?", "Mark data as untrusted at its <strong>source</strong>, carry the mark through <strong>propagation</strong> (assignment, concatenation, interpolation, argument passing), and report when it arrives at a <strong>sink</strong> without passing a sanitiser. The output is the whole route, not a score.", "core"],
   ["How do you know a fix is a real fix?", "Sink rules name the dangerous <strong>argument position</strong>. <code>cursor.execute</code> is present in both the vulnerable and the fixed version; what changes is that the untrusted value moves from argument 0 to argument 1, where the driver sends it as data. That is why the fixed file reports zero.", "core"],
@@ -1323,13 +1385,13 @@ const DRILLS = [
   ["Why three scans instead of one?", "So the evidence always gets published. The reporting runs use <code>--exit-zero</code>; only the last run carries the real exit code. If the gate ran first and failed, the workflow would stop and the comment and the Security tab would never be written.", "detail"],
   ["What are the exit codes?", "0 = nothing at or above the threshold. 1 = findings at or above it, build fails. 2 = the scan could not be performed, which is deliberately distinct from clean.", "core"],
   ["Why does a finding at confidence 0.60 not fail the build?", "Its source is a function parameter with no visible caller, so whether an attacker can reach it is unknown. It is reported either way. A gate that fires on unconfirmed findings gets disabled; one that fires on traced flows stays on. <code>--include-unresolved</code> opts in.", "core"],
-  ["Is this better than Bandit or Semgrep?", "No, and we do not claim it. Those have far larger rule sets and more languages. Ours traces a flow and tells a repaired call from an unrepaired one by argument position, and it measured its own identifier stability, which is the part nobody else can do for our tool. Scope is two languages and 29 sinks and we say so.", "hard"],
+  ["Is this better than Bandit or Semgrep?", "No, and we do not claim it. Those have far larger rule sets and more languages. Ours traces a flow and tells a repaired call from an unrepaired one by argument position, and it measured its own identifier stability, which is the part nobody else can do for our tool. Scope is two languages and 41 sinks and we say so, and we measured what that costs: 35.9% recall on 39 real CVEs.", "hard"],
   ["What is novel here?", "Not the analysis technique &mdash; taint analysis is decades old. Not the model layer &mdash; LLM triage and repair are crowded fields. What is ours is the <strong>evaluation</strong>: measuring our own shipped identifier over 39 real repositories and showing by cumulative ablation that its instability is over-determined by four location-bearing fields. We also found our proposed repair was published by GitLab before us, and we say so.", "hard"],
   ["Did you not propose a new fingerprint scheme? Is that not novel?", "We proposed it and then found GitLab had published the same idea first &mdash; ASE 2026, issued 2026-10-07, plus a PCT application with 2024-07-16 priority. We do not claim invention. We do have a counter-example to their published claim that reformatting no longer changes the fingerprint: under a production formatter, which rewraps lines as well as stripping comments, it still churns.", "hard"],
   ["Your paper was rejected. What happened?", "It was rejected for lack of novelty and missing prior art, and both were fair. We replaced the invention claim with a measurement, added the prior art we had missed, and audited the bibliography. That audit found serious citation problems, which is why the submitted version is not what we are presenting.", "hard"],
   ["What does the model layer achieve?", "Unknown &mdash; it has never run against a live model. It is built and covered by 31 tests with the HTTP transport replaced, so no network and no key. The design constraint is that the engine owns the verdict and a model can never change the exit code. Evaluating it is the next step, not a result we have.", "hard"],
   ["If the model proposes a patch, do you apply it?", "No. The engine verifies it: the file must still parse, the finding must be gone, no new finding may appear, and nothing unrelated may change. Even then nothing is written to the working tree, and the API's apply endpoint returns 501 by design.", "detail"],
-  ["How many vulnerabilities can it find?", "Eleven CWE classes through 29 sink rules. We also measured the ceiling: on one real application only 43 of 5,568 function summaries (0.8%) carried a parameter to a sink we know about, because real code calls framework and ORM methods that are not in the catalogue.", "core"],
+  ["How many vulnerabilities can it find?", "Twelve CWE classes through 41 sink rules. We also measured the ceiling: on one real application only 43 of 5,568 function summaries (0.8%) carried a parameter to a sink we know about, because real code calls framework and ORM methods that are not in the catalogue.", "core"],
   ["Does deeper analysis find more?", "We tried. Whole-program cross-module analysis found <strong>zero extra findings</strong> on three real applications at about 1.9&times; the runtime, though it did resolve 2,880 calls on one. The limit is which functions we know are dangerous, not how far we can follow data. That is a measured answer, not an opinion.", "hard"],
   ["Where does the corpus come from and how do you know it is fair?", "39 repositories, each from an OSV advisory with a CVE alias, GitHub-reviewed status, a CWE our engine has rules for, and <strong>exactly one</strong> referenced fix commit &mdash; ambiguous multi-commit advisories were dropped rather than guessed. Uniform sample of 963 eligible advisories, seed 20261009, quoted so it can be reproduced.", "detail"],
   ["Why only 63 cases from 39 repositories?", "Most findings in those repositories start at a function parameter with no visible caller, so they are unconfirmed and excluded from the study population: 1,195 of 1,258. Case yield varies enormously &mdash; one 162-file repository produced none, a 2,498-file one produced two. We report the case count beside the repository count for exactly this reason.", "hard"],

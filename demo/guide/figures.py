@@ -164,7 +164,7 @@ def architecture():
     inner = [
         ("Python adapter", "standard-library ast"),
         ("JS / TS / TSX adapter", "tree-sitter"),
-        ("Rule catalogue", "29 sinks, 11 CWEs"),
+        ("Rule catalogue", "41 sinks, 12 CWEs"),
         ("TaintFinding (IR)", "source + sink + flow"),
     ]
     iw = (W - 5 * 10) / 4

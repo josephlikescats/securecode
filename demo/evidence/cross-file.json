@@ -5,8 +5,8 @@
   },
   "root": "C:\\Users\\rachi\\DevSecOps\\demo\\fixtures\\cross_file\\vulnerable",
   "mode": "engine",
-  "started_at": "2026-10-16T02:49:55.544283+00:00",
-  "duration_seconds": 0.004,
+  "started_at": "2026-12-21T15:15:14.009274+00:00",
+  "duration_seconds": 0.005,
   "command_line": "securecode scan demo/fixtures/cross_file/vulnerable --format json -o demo/evidence/cross-file.json",
   "scope": {
     "files_scanned": 3,
@@ -26,6 +26,7 @@
     "suppressed_by_sanitizer": 0
   },
   "llm": null,
+  "dependencies": null,
   "warnings": [],
   "findings": [
     {
